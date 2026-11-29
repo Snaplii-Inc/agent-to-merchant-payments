@@ -33,6 +33,7 @@ def setup_auth(tmp_path, monkeypatch, request):
     monkeypatch.setattr(server, "_get_client", lambda: client)
     monkeypatch.setattr(server, "_base_url", lambda: auth.DEFAULT_ORIGIN)
     monkeypatch.setattr("snaplii.version_check.check_for_update", lambda *a, **kw: None)
+    monkeypatch.setattr(server, "_update_notice", lambda: None)
     yield store, client
     client._http.close()
 
