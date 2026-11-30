@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ---
 
+## [0.21.1] — Unreleased
+
+The phone connection of 0.21.0, which was yanked from PyPI, with rewritten docs. The CLI and MCP code are the same as 0.21.0.
+
+### Changed
+- **The README and skills are rewritten.** The README's "Why Snaplii", the phone quick start and the merchant checkout text are new, and the skills explain cashback on the gift card purchase with an example. The Claude and Cursor plugin skill copies follow the same wording; they still have no phone-connection step.
+- **Cashback is stated as 5%–10% on eligible gift card purchases.** The texts used to say up to 15%. The change covers the README, the skills, the MCP server instructions, the Claude and Cursor plugin manifests and READMEs, the Claude Desktop project instructions and the Copilot connector readme. The remote server's instructions still leave the figure out.
+- The snaplii-cli skill description names Agent-to-Merchant (A2M) payments, the Snaplii Cash balance check and the phone top-up.
+- The plugins pin `snaplii-mcp` 0.21.1 and the install commands clone `v0.21.1`. The ClawHub plugin is 1.15.2.
+
 ## [0.21.0] — 2026-11-28
 
 ### Added
