@@ -92,7 +92,7 @@ DESCRIPTION_EDITS = {
 DROPPED_PARAGRAPHS = ("UPDATES:", "CONNECT:", "WHEN THE USER MENTIONS SPENDING")
 INSTRUCTION_EDITS = [
     ("Snaplii lets you browse and buy gift cards accepted at over 500,000 locations and pay bills — saving the user "
-     "money with vouchers + up to 15% cashback, all from their prepaid Snaplii Cash balance.",
+     "money with vouchers + 5%–10% cashback on eligible gift card purchases, all from their prepaid Snaplii Cash balance.",
      "Snaplii lets the user check their prepaid Snaplii Cash balance, browse the gift cards available in their "
      "region (Canada or the US) with the cashback Snaplii gives on each brand, and buy gift cards paid from Snaplii "
      "Cash. Bill payments and transfers are available only when their tools are listed."),

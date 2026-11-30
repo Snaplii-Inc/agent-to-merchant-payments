@@ -1,6 +1,6 @@
 ---
 name: snaplii-cli
-description: "Use Snaplii to find and buy a merchant gift card, check current cashback on a planned purchase, manage cards or Snaplii Cash, request a phone top-up, pay a Canadian bill, or send a P2P transfer."
+description: "Agent-to-Merchant (A2M) payments. Use Snaplii to find and buy a merchant gift card, check current cashback on a planned purchase, check the Snaplii Cash balance, manage cards or Snaplii Cash, request a phone top-up, pay a Canadian bill, or send a P2P transfer."
 ---
 
 # Snaplii AI Agent Cashback Payment

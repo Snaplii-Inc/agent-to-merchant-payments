@@ -1,6 +1,6 @@
 # Snaplii A2M — Agent-to-Merchant Payments
 
-[中文版](README.zh-CN.md) · [Wallet skill](clawhub-publish/SKILL.md) · [Merchant checkout skill](clawhub-autopilot/SKILL.md)
+[Wallet skill](clawhub-publish/SKILL.md) · [Merchant checkout skill](clawhub-autopilot/SKILL.md)
 
 Snaplii lets an AI agent use prepaid **Snaplii Cash** to help a customer shop, pay a bill or send money. For shopping, the agent helps the customer buy a gift card for the merchant they plan to visit. The customer can spend the card at checkout and earn cashback on the eligible gift card purchase. The agent works within the customer’s spending permissions and never needs their bank or card details.
 
@@ -322,7 +322,7 @@ snaplii transfer list                                          # List transfers,
 
 ## CLI Commands
 
-Most business commands write their result as JSON on stdout, with errors on stderr. Some also print progress on stderr. The commands `help`, `--help`, and `--version` print plain text. The `init` command writes its hidden prompt to stderr. A refused connection is reported as JSON too, but another transport failure during a read, such as a timeout, can still surface as a Python traceback. A few lookups report a not-found condition as an `error` field inside the stdout JSON with exit code 0, for example `smart cashback` when no denomination matches, so inspect the body as well as the exit code. Authentication errors carry `auth_state` and a `next_action` the agent can follow.
+Most business commands write their result as JSON on stdout, with errors on stderr. Some also print progress on stderr. The commands `help`, `--help`, and `--version` print plain text. The `init` command writes its hidden prompt to stderr. A few lookups report a not-found condition as an `error` field inside the stdout JSON with exit code 0, for example `smart cashback` when no denomination matches, so inspect the body as well as the exit code. Authentication errors carry `auth_state` and a `next_action` the agent can follow.
 
 | Command | Purpose |
 |---|---|
