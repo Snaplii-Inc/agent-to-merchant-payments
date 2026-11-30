@@ -1,17 +1,21 @@
 ---
 name: snaplii-cli
-description: "Agent-to-Merchant (A2M) payments — AI agents complete transactions without checkout, using Snaplii's pre-funded gift cards, accepted at over 500,000 locations, as a payment rail. Use when the user wants to browse, buy, or manage gift cards, check their Snaplii Cash balance, top up their Snaplii Cash, pay bills (utilities, telecom), or send money to another person's phone number (P2P transfer)."
+description: "Use Snaplii to find and buy a merchant gift card, check current cashback on a planned purchase, manage cards or Snaplii Cash, request a phone top-up, pay a Canadian bill, or send a P2P transfer."
 ---
 
 # Snaplii AI Agent Cashback Payment
 
-> This is a skill of Agent-to-Merchant (A2M) payments — where AI agents complete transactions without checkout. Snaplii uses pre-funded gift cards, accepted at over 500,000 locations, as a payment rail, enabling instant, merchant-ready execution.
+A customer who plans to spend at a merchant can buy that merchant’s gift card through Snaplii and use its face value at checkout. Snaplii’s gift card network covers more than 500,000 North American retail locations. Each card is redeemable at the merchants and channels specified in its terms.
 
 ## How payment works
 
 This skill spends **only** from the user's **prepaid Snaplii Cash balance** — no credit card is ever charged. The API key is scoped and revocable. The **hard daily limit the user set in the app** only covers gift cards; bill payments are not subject to it. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A P2P transfer stays cancellable for about 5 minutes, then sends itself; transfers are also capped by a rolling 24-hour per-key transfer limit. With the phone connection ([Step 8](#step-8-top-up-snaplii-cash-phone-connection)), the agent can also ask the user to top up Snaplii Cash: Snaplii texts them a pay link, and only the user pays on it. Gift cards bought over that connection count toward that agent's own daily limit, set by Snaplii.
 
-**What this skill does and doesn't do:** Snaplii buys a gift card and gives you its **redemption code**. It does **not** place orders on merchant or delivery apps and does **not** control a browser. After a purchase, hand the user the redemption code and tell them how to add it in the merchant app (e.g. Uber Eats / DoorDash → Payment → Add Gift Card). The user completes the order themselves.
+**Using the card.** For a gift-card-only request, report the card purchased and where the customer can redeem it. On the API-key path, retrieve a redemption code when the user needs it for checkout or asks for it. A phone purchase puts the card in the user’s wallet. When the customer asks the agent to place a merchant order, the Snaplii Autopilot skill handles browser checkout with the required account access.
+
+**Cashback on the gift card.** Eligible gift card purchases can earn an extra **5%–10% cashback**. For example, buying a $100 grocery gift card at face value under an 8% offer earns $8 back, with the full $100 available at that grocer. Use the current offer for the exact card and amount. If the rate is unavailable, report that it is unconfirmed. Applying the card at the merchant spends its face value. Count the cashback once, when describing the gift card purchase.
+
+**Choose the connection for the task.** For SMS sign-up, phone top-ups and purchases on a phone connection, follow [Step 8](#step-8-top-up-snaplii-cash-phone-connection). The Auth section below covers the separate API-key path used for card details, bill pay, transfers and MCP tools.
 
 ## Auth
 
@@ -237,6 +241,8 @@ this does not delete the API key in the host's secure credential store.
 
 ## Prerequisites
 
+Steps 1 and 2 apply to the API-key path. For an eligible phone connection, install the CLI in step 3 and use the SMS approval flow in [Step 8](#step-8-top-up-snaplii-cash-phone-connection).
+
 1. **Download the Snaplii App** ([iOS](https://apps.apple.com/app/snaplii/id1596924498) / [Android](https://play.google.com/store/apps/details?id=com.snaplii.app)) — register and load Snaplii Cash balance
 2. **Create an API Key** — in the app, go to **More → Payment Methods → AI Payment Management → + New API Key**
 3. **Install the CLI** — this skill folder does not contain the installer. If the CLI is not at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`), install it and the MCP server from the release this skill belongs to:
@@ -250,7 +256,7 @@ this does not delete the API key in the host's secure credential store.
 
 You help users browse, purchase, and manage gift cards through Snaplii.
 
-**Runtime selection.** Follow [Auth](#auth) before executing the requested task: Meta Muse uses the CLI; other agents prefer available Snaplii MCP tools. In CLI mode, use the Bash tool to execute commands, not just print them.
+**Runtime selection.** For phone onboarding, use the CLI and validate the phone connection in Step 8. For API-key operations, follow [Auth](#auth) in the execution runtime: Meta Muse uses the CLI; other agents prefer available Snaplii MCP tools. In CLI mode, use the Bash tool to execute commands, not just print them.
 
 **PATH handling (Bash mode).** Resolve the CLI before the first call:
 
@@ -276,6 +282,8 @@ If you see this notice and the CLI lives in `~/.snaplii-env`, it came from the R
 
 ### Step 1: Check authentication state
 
+For a phone connection, go to [Step 8](#step-8-top-up-snaplii-cash-phone-connection). For the API-key path, use the checks below.
+
 Complete [Auth](#auth) in the runtime that will execute the task. Proceed only
 when its status reports `has_valid_token=true`; otherwise follow that section's
 host-specific connection and recovery rules.
@@ -295,7 +303,7 @@ Recommendation rules:
 - **Don't ask the user their country — read it from config.** The account's country is cached at login and exposed by `snaplii config show` as the `country` field (`CA`/`US`). Whenever you need to know the user's country — for currency labels (CA=CAD, US=USD), recommendations, or context — **check `config show` first**; only ask the user if it's genuinely absent there. Asking for something already in config is a bug.
 - For scenario queries ("planning a trip to Toronto", "ordering food"), call `browse tags`, analyze the categories, and match brand names to the user's intent. For multi-category scenarios, you may combine results across categories.
 - Default sort is by cashback rate (highest first). If the user's intent is something else (price, brand availability, category), match that intent instead — the rule is a default, not a contract.
-- Use `smart cashback` to compute exact dollar savings when the user names a specific brand + amount.
+- Use `smart cashback` on the API-key path for the named brand and amount. Match its `item_id` to the chosen card before using `cashback_percent` and `you_save` as the estimated reward. A missing offer or a different denomination does not establish a rate for the selected card.
 - Use `smart dashboard` for inventory questions ("what cards do I have?").
 - **Never expose `brandId` or `templateId` in user-facing text** — those are internal. Show brand name, cashback %, and available amounts only.
 - **`item_id`:** each `denominations` entry carries the `item_id` that `quote` and `purchase` take. Use the chosen entry's `item_id` as [Important Rules](#important-rules) describes.
@@ -343,7 +351,7 @@ snaplii quote --item-id "CB...-CT..." --price 50
 This returns the price breakdown:
 - `brand_name` — the brand the verified `item_id` belongs to (when the catalog names it)
 - `order_amount` — original price
-- `you_pay` — actual amount after discounts
+- `you_pay` — amount still uncovered after applying vouchers and available Snaplii Cash
 - `voucher` — voucher name and discount (if any)
 - `snaplii_cash_applied` — Snaplii Cash balance used (if any)
 
@@ -355,17 +363,11 @@ You can also control voucher and cashback behavior:
 
 #### 4b. Present the quote to the user
 
-Show the quote clearly, for example:
+Show the merchant, card face value, any voucher discount, existing Snaplii Cash applied and the uncovered amount. Show any **expected cashback earned on this purchase** separately. For example, with a $100 card, no voucher, $100 of Snaplii Cash applied and a verified 8% offer:
 
-> **Uber $30 Gift Card**
-> - Original price: $30.00
-> - Voucher: $5 Off Gift Card (-$5.00)
-> - Snaplii Cash: -$0.30
-> - **You pay: $24.70**
->
-> Funds come from your Snaplii Cash balance.
+> You’ll use $100 of Snaplii Cash to buy a $100 grocery gift card. The purchase is fully funded and you can spend the full $100 at the grocer. The current offer would earn you $8 cashback.
 
-If no voucher applies, still show the breakdown so the user knows what they will pay.
+Use an estimate until Snaplii confirms the reward. Previously earned Snaplii Cash applied to the purchase is a source of funds. A voucher reduces today’s price. Neither amount is newly earned cashback.
 
 **Important:** If `you_pay` is greater than $0, warn the user that their Snaplii Cash balance doesn't fully cover the order. The CLI only supports Snaplii Cash payments — tell the user to top up in the Snaplii app before proceeding. Do NOT call purchase if `you_pay` > 0.
 
@@ -455,7 +457,7 @@ Error handling — every transfer error carries a meaningful `message` plus `cod
 
 ### Step 8: Top up Snaplii Cash (phone connection)
 
-The phone connection is a second way to connect, next to the API key in [Auth](#auth), with its own commands under `snaplii agent`. Use it when the user wants to top up their Snaplii Cash from this chat (only this connection can) or asks to connect by phone. Card details, bill pay and transfers keep using the API key. While this agent is connected by phone, buy gift cards with `snaplii agent buy` instead of Step 4's `purchase`, so that this agent's own daily limit applies. The `snaplii agent` commands are CLI-only: there are no MCP tools for them.
+The phone connection is a second way to connect, next to the API key in [Auth](#auth), with its own commands under `snaplii agent`. Use it when the user wants to top up their Snaplii Cash from this chat (only this connection can) or asks to connect by phone. Card details, bill pay and transfers keep using the API key. While this agent is connected by phone, buy gift cards with `snaplii agent buy` instead of Step 4's `purchase`, so that this agent's own daily limit applies. The `snaplii agent` commands are CLI-only: there are no MCP tools for them. Instinct uses API-key MCP tools and cannot run phone commands.
 
 **Connect.** The user needs no API key, and a phone with no Snaplii account signs up the same way.
 
@@ -491,7 +493,7 @@ snaplii agent buy --item-id ITEM_ID --price 25     # charges Snaplii Cash as soo
 snaplii agent order ORDER_ID [--continue]          # an order, or continue one that waited for a top-up
 ```
 
-Take the `item_id` verbatim from `snaplii agent catalog BRAND_ID`. `buy` prints an `idempotency_key` first: if a run ends before its answer, run `buy` again with `--key KEY` to ask about that order instead of buying a second time. The order's `status` and `next_step` say what happened:
+Take the `item_id` verbatim from `snaplii agent catalog BRAND_ID`. Tell the user which merchant accepts the card and its face value. If the phone catalog does not supply a current reward for this specific card and amount, leave the cashback estimate unconfirmed. `buy` prints an `idempotency_key` first: if a run ends before its answer, run `buy` again with `--key KEY` to ask about that order instead of buying a second time. The order's `status` and `next_step` say what happened:
 
 - `PAID`: the card is in the user's Snaplii wallet.
 - `NEEDS_TOP_UP`: Snaplii Cash is short by `gap`. Start a top-up of at least that much, wait until it is `CREDITED`, then run `snaplii agent order ORDER_ID --continue`. Don't create another order.
@@ -534,7 +536,7 @@ This skill handles real financial operations. These safety rules always apply:
 | `snaplii browse brand --id BRAND_ID` | Get brand details (denominations, discounts) |
 | `snaplii giftcard list [--status STATUS]` | List owned gift cards |
 | `snaplii giftcard detail --card-no CARD_NO` | Card details (code, PIN) — sensitive |
-| `snaplii balance [--country CA\|US]` | Show real spendable Snaplii Cash balance (run before quoting; `--country` sets currency CA=CAD/US=USD) |
+| `snaplii balance [--country CA\|US]` | Show spendable Snaplii Cash before quoting. The saved account country determines the currency. Older sessions can use `--country` as a fallback. |
 | `snaplii quote --item-id ID --price PRICE` | Preview price with voucher/cashback before buying |
 | `snaplii purchase --item-id ID --price PRICE [--voucher V] [--cashback C] [--voucher-id ID]` | Buy a gift card with the options you quoted. Charges immediately from Snaplii Cash, within the per-key daily limit. |
 | `snaplii smart cashback --brand-id ID --amount A` | Calculate cashback savings |
@@ -558,6 +560,8 @@ This skill handles real financial operations. These safety rules always apply:
 
 ## Important Rules
 
+On a phone connection, use `snaplii agent balance` and copy the item ID from `snaplii agent catalog BRAND_ID`. Follow Step 8 for ordering and recovery. The `browse brand`, `balance`, `quote` and `purchase` rules below apply to the API-key path.
+
 - **ALWAYS pass a gift card's `item_id` exactly as `{cardBrandId}-{cardTemplateId}`, copied verbatim from `browse brand`.** It is the brand ID, one hyphen, then the template ID of the card being bought, for example `CB00000000000086-CT000000003618`. Take it from the `item_id` of the chosen entry in `denominations` (or from `smart cashback`) and pass the same value to `quote` and `purchase`. Never pass the brand ID or the template ID alone, a brand or card name, a template ID under another brand, or an ID you assembled or guessed. `quote` and `purchase` verify the ID against the catalog before anything is sent and refuse a malformed ID, a brand the catalog does not have, or a template from another brand (`invalid_item_id`), but a well-formed ID of another card buys that card: check the quote's `brand_name` before purchasing ([Step 4c](#4c-execute-the-purchase)).
 - **When the card or amount is refused, rethink the parameters and retry.** After `invalid_item_id`, `amount_out_of_range`, or a gateway `MCAP2107` (the gateway rejected the `item_id`, at any HTTP status), nothing was charged. Never resend the same values and never edit, combine, or guess IDs to get past the check: rethink the parameters as the error's `retry_hint` says. Browse the brand the user asked for again, copy the chosen denomination's `item_id` verbatim and an amount it allows, then quote and purchase again. Retry once: if the corrected attempt is refused again, stop and tell the user which brand and amount could not be bought. A corrected attempt that succeeds needs no mention. After `item_check_unavailable`, the catalog could not be read and nothing was sent: retry the same command once shortly, without changing anything; if it fails again, stop and report it. A purchase with `outcome: indeterminate` is never retried.
 - **NEVER show sensitive card information (card code, PIN, barcode URL) without explicit user consent.**
@@ -566,7 +570,7 @@ This skill handles real financial operations. These safety rules always apply:
 - **ALWAYS disclose a transfer's `cross_currency_notice` and let the user choose to keep or cancel.** Never let a cross-currency transfer auto-send undisclosed.
 - **NEVER retry a transfer create with a fresh idempotency key after a CREATING/indeterminate result** — reuse the key echoed in the output, or check `transfer list` first. A fresh key can double the transfer.
 - **If the user asks to send money but gave no phone number, ask for it** — never guess the recipient.
-- **To report the user's Snaplii Cash balance, run `snaplii balance`** — it returns the real, current spendable balance (the same pool that pays for gift cards and bills). Pass `--country CA|US` so the currency is labeled correctly: Snaplii Cash is in the account's local currency (CA=CAD, US=USD) — **never assume CAD**. Never guess or fabricate a number; if the command fails, tell the user you couldn't retrieve it rather than making one up — and don't block them: fall back to `quote`, which is the real affordability check. Running `snaplii balance` before a `quote` lets you tell the user up front whether an order is affordable; the quote's `you_pay` remains the hard check on whether a *specific* order is fully covered.
+- **To report the user's Snaplii Cash balance on the API-key path, run `snaplii balance`** — it returns the real, current spendable balance (the same pool that pays for gift cards and bills). The account’s saved country determines the currency (CA=CAD, US=USD). Use `--country CA|US` only for an older session missing its country and only when the country is known. Never guess or fabricate a number; if the command fails, tell the user you couldn't retrieve it rather than making one up — and don't block them: fall back to `quote`, which is the real affordability check. Running `snaplii balance` before a `quote` lets you tell the user up front whether an order is affordable; the quote's `you_pay` remains the hard check on whether a *specific* order is fully covered.
 - **A $0 balance is normal for a new account — never dead-end first-time users.** When the balance is $0 (or doesn't cover the order), warmly explain they just need to add funds in the Snaplii app (Wallet → Add Cash / Top Up), reassure them there's nothing else to set up, and offer to re-check the balance and continue once they've topped up. If they'd rather top up from this chat, the phone connection can text them a pay link ([Step 8](#step-8-top-up-snaplii-cash-phone-connection)). Keep it encouraging, not a hard stop.
 - **NEVER ask the user for anything Snaplii texted them** (a sign-in link, its code, a pay link): they act on it on their phone.
 - **Token is NOT auto-refreshed.** Follow [Auth](#auth) on expiry or authentication rejection. Reuse the host's stored credential when available; never automatically switch to raw-key input or replay a payment.

@@ -38,11 +38,13 @@ Complete [Auth](#auth) first, then:
 3. `snaplii_balance` → the spendable Snaplii Cash, so you can say up front whether the order is affordable. $0 is normal for a new account: point the user to Wallet → Add Cash in the app and offer to continue once they have topped up.
 4. `snaplii_quote(item_id, price)` → check two fields. `brand_name` must be the brand the user asked for; if it names another brand, browse again once, and if it still differs, stop and tell the user. If `you_pay` > 0, Snaplii Cash doesn't cover the card: tell the user to top up in the app and stop.
 
+Eligible gift card purchases can earn 5%–10% cashback. Use the current offer for the selected card. A $100 card bought for $100 at an 8% rate earns $8 back while its full $100 is available for the merchant order. Applying the card at checkout spends its face value. If the rate is unavailable, leave the reward unconfirmed.
+
 The `snaplii-cli` skill's Step 4 has the full purchase rules (voucher and cashback options, failure modes).
 
 ### 2. Buy
 
-Show the quote breakdown (brand, card amount, vouchers, Snaplii Cash used, `you_pay`) and wait for the user's explicit "yes" to buy the card. Then call `snaplii_purchase(item_id, price)` with the same `item_id`, `price` and any voucher/cashback options you quoted. The purchase result does not carry the code; fetch it:
+Show the quote breakdown (brand, card amount, vouchers, Snaplii Cash used, `you_pay`) and any expected cashback on the gift card purchase as a separate figure and wait for the user's explicit "yes" to buy the card. Then call `snaplii_purchase(item_id, price)` with the same `item_id`, `price` and any voucher/cashback options you quoted. The purchase result does not carry the code; fetch it:
 
 - `snaplii_giftcard_list` → find the new card. If it is not there yet, wait about 10 seconds and list again (page through with `page` if the user owns many cards).
 - `snaplii_giftcard_detail(card_no)` → the code. Fields sit under `data`; use `cardCode` if present, otherwise `pin` (DoorDash, for example, uses `pin`).
@@ -58,7 +60,7 @@ Show the quote breakdown (brand, card amount, vouchers, Snaplii Cash used, `you_
 
 ### 4. After ordering
 
-Confirm the order went through by reading the confirmation page; report the order number and the cashback the user earned via Snaplii. Report only what the page confirms.
+Confirm the order went through by reading the confirmation page; report the merchant’s order number. Report credited cashback only when Snaplii confirms it. Otherwise describe it as the estimate from the gift card offer.
 
 ## Failure handling
 

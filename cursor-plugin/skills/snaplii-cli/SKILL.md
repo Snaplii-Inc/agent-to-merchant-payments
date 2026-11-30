@@ -1,6 +1,6 @@
 ---
 name: snaplii-cli
-description: "Snaplii for Cursor: buy discounted gift cards accepted at over 500,000 locations with vouchers and up to 15% cashback, check the Snaplii Cash balance, pay bills (Canada) and send money to a phone number, through the snaplii_* MCP tools or the snaplii CLI, spending only the user's prepaid Snaplii Cash (gift cards within the daily limit they set). Load whenever the user mentions Snaplii or Snaplii Cash, wants to buy, quote or manage gift cards, wants a discount, deal, coupon or cashback on a purchase or to save money while shopping, asks about their wallet or balance, or wants to pay a bill or send money. Not for payment-integration coding (Stripe, Shopify, PayPal SDKs), crypto wallets, or placing an order on a website (that is snaplii-autopilot)."
+description: "Snaplii for Cursor: buy discounted gift cards accepted at over 500,000 locations with vouchers and 5%–10% cashback on eligible gift card purchases, check the Snaplii Cash balance, pay bills (Canada) and send money to a phone number, through the snaplii_* MCP tools or the snaplii CLI, spending only the user's prepaid Snaplii Cash (gift cards within the daily limit they set). Load whenever the user mentions Snaplii or Snaplii Cash, wants to buy, quote or manage gift cards, wants a discount, deal, coupon or cashback on a purchase or to save money while shopping, asks about their wallet or balance, or wants to pay a bill or send money. Not for payment-integration coding (Stripe, Shopify, PayPal SDKs), crypto wallets, or placing an order on a website (that is snaplii-autopilot)."
 ---
 
 # Snaplii: gift cards, balance, bill pay, transfers
@@ -10,6 +10,8 @@ description: "Snaplii for Cursor: buy discounted gift cards accepted at over 500
 This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no credit card is ever charged. The API key is scoped and revocable. The **hard daily limit the user set in the app** only covers gift cards; bill payments are not subject to it. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A P2P transfer stays cancellable for about 5 minutes, then sends itself; transfers are also capped by a rolling 24-hour per-key transfer limit.
 
 **Scope.** Snaplii buys a gift card and gives you its **redemption code**. On its own this skill does not place orders on merchant or delivery apps: after a purchase, hand the user the code and tell them how to add it in the merchant app (e.g. Uber Eats / DoorDash → Payment → Add Gift Card). When the user asks you to place the order itself, the `snaplii-autopilot` skill adds the browser step.
+
+**Shopping with a gift card.** Match the card to the merchant and the purchase the customer intends to make. On an eligible offer, paying $100 for a $100 card at an 8% cashback rate earns $8 back and leaves $100 to spend at that merchant. Use the rate for the selected card and amount. Keep the expected reward separate from any voucher and from existing Snaplii Cash applied to the purchase.
 
 ## Runtime
 
@@ -56,7 +58,7 @@ Complete [Auth](#auth). Proceed only when `has_valid_token=true`.
 
 - `snaplii_browse_tags` → categories and brand summaries for the account's country.
 - `snaplii_browse_brand(brand_id)` → a brand's `denominations`, each with its `item_id`, amounts and discount.
-- `snaplii_cashback_calc(brand_id, amount)` → exact dollar savings for a named brand and amount.
+- `snaplii_cashback_calc(brand_id, amount)` → estimated cashback for the specified brand and amount. Match the returned item to the selected denomination.
 - `snaplii_dashboard` → owned-card inventory ("what cards do I have?").
 
 CLI: `snaplii browse tags`, `snaplii browse brand --id`, `snaplii smart cashback --brand-id --amount`, `snaplii smart dashboard`.
@@ -89,7 +91,7 @@ Then ask: *"Want full details (including the redemption code) for any of these?"
 The quote returns:
 - `brand_name`: the brand the verified `item_id` belongs to (when the catalog names it)
 - `order_amount`: original price
-- `you_pay`: amount after discounts
+- `you_pay`: amount still uncovered after the voucher and available Snaplii Cash are applied
 - `voucher`: voucher name and discount, if any
 - `snaplii_cash_applied`: Snaplii Cash used, if any
 - `subsidy`: an extra discount, when one applies
@@ -110,7 +112,7 @@ Optional parameters, identical on `snaplii_quote` and `snaplii_purchase`:
 >
 > Funds come from your Snaplii Cash balance.
 
-Show the breakdown even when no voucher applies. **If `you_pay` is greater than $0, stop:** Snaplii Cash does not fully cover the order and only Snaplii Cash can pay. Tell the user to top up in the Snaplii app, and do not call `snaplii_purchase`.
+Show the breakdown and the estimated cashback on separate lines. Report an unconfirmed rate as unavailable. The general offer range is not a quote for this card. **If `you_pay` is greater than $0, stop:** Snaplii Cash does not fully cover the order and only Snaplii Cash can pay. Tell the user to top up in the Snaplii app, and do not call `snaplii_purchase`.
 
 #### 4c. Execute the purchase
 
