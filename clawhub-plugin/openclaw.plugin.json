@@ -8,7 +8,7 @@
       "transport": "stdio",
       "command": "uvx",
       "args": [
-        "snaplii-mcp@0.20.3"
+        "snaplii-mcp@0.21.0"
       ]
     }
   },
