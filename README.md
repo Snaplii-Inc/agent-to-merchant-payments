@@ -4,7 +4,7 @@
 
 Snaplii lets an AI agent use prepaid **Snaplii Cash** to help a customer shop, pay a bill or send money. For shopping, the agent helps the customer buy a gift card for the merchant they plan to visit. The customer can spend the card at checkout and earn cashback on the eligible gift card purchase. The agent works within the customer’s spending permissions and never needs their bank or card details.
 
-**New in v0.21.1.** An eligible new customer can start in the agent's chat, register by SMS, add funds on their phone and buy a gift card without installing the Snaplii app or creating an API key. This flow uses the Python command-line interface (CLI). Agents that use the Model Context Protocol (MCP) connect with an app-issued API key.
+**New in v0.21.1.** An eligible new customer can start in the agent's chat, register by SMS, add funds on their phone and buy a gift card without installing the Snaplii app or creating an API key. This flow works in the Python command-line interface (CLI) and in the local Model Context Protocol (MCP) server. The remote MCP server connects with an app-issued API key.
 
 [Try the phone flow](#phone-quick-start) · [Connect an MCP client](#remote-mcp-server-no-install) · [Install the agent skills](#install-from-a-release) · [Explore a partnership](#partner-economics)
 
@@ -27,7 +27,7 @@ Under Snaplii’s proposed A2M partner terms, Snaplii charges merchants **no acq
 
 ## What you can do with Snaplii
 
-| Task | SMS phone connection · CLI only | App-issued API key · CLI or MCP |
+| Task | SMS phone connection · CLI or local MCP | App-issued API key · CLI or MCP |
 |---|---|---|
 | Connect a customer | Register a new user or link an existing account by SMS. Snaplii issues a token for this agent. | The user creates a scoped key in the app. Local clients exchange it for a session. Remote MCP uses Snaplii’s hosted sign-in. |
 | Add funds | Request a top-up. The customer pays through the link Snaplii texts to their phone. | The customer can fund their wallet in the app. |
@@ -86,7 +86,7 @@ The first command texts a payment link. The customer pays on their phone with an
 snaplii agent order "$ORDER_ID" --continue
 ```
 
-Check an existing order with `snaplii agent order "$ORDER_ID"`. If a buy command was interrupted before returning an order, reuse its printed idempotency key with `--key`. If the gateway reports `UNKNOWN`, stop and have the customer check their orders. To revoke the phone connection, run `snaplii agent disconnect`. [Phone order states and recovery](clawhub-publish/SKILL.md#step-8-top-up-snaplii-cash-phone-connection)
+Check an existing order with `snaplii agent order "$ORDER_ID"`. If a buy command was interrupted before returning an order, reuse its printed idempotency key with `--key`. If the gateway reports `UNKNOWN`, stop and have the customer check their orders. To revoke the phone connection, run `snaplii agent disconnect`. With the local MCP server, each of these commands is a `snaplii_agent_*` tool: see [MCP Server](#mcp-server-claude-openclaw-cursor-instinct). [Phone order states and recovery](clawhub-publish/SKILL.md#step-8-top-up-snaplii-cash-phone-connection)
 
 ---
 
@@ -353,7 +353,7 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | `snaplii transfer finish --order-no NO` | Send a PENDING transfer immediately |
 | `snaplii transfer status --order-no NO [--wait] [--timeout S]` | Get a transfer's state; polling defaults to a 120-second timeout |
 | `snaplii transfer list [--status S]` | List transfers, newest first |
-| `snaplii agent connect` / `connection` / `disconnect` / `balance` / `catalog` / `buy` / `order` / `top-up` / `top-up-status` / `top-up-cancel` | The phone connection, side by side with `init`: Snaplii texts the user a sign-in link, and the agent can then ask the user to top up Snaplii Cash (by a texted pay link) and buy gift cards under its own daily limit. Its token is kept like the session. CLI only, with no MCP tools; see the skill's Step 8 |
+| `snaplii agent connect` / `connection` / `disconnect` / `balance` / `catalog` / `buy` / `order` / `top-up` / `top-up-status` / `top-up-cancel` | The phone connection, side by side with `init`: Snaplii texts the user a sign-in link, and the agent can then ask the user to top up Snaplii Cash (by a texted pay link) and buy gift cards under its own daily limit. Its token is kept like the session. The local MCP server has the same as its `snaplii_agent_*` tools; see the skill's Step 8 |
 | `snaplii update [--check]` | Check for and install a CLI update. With `--check` it only reports whether a newer version is out and how to update this install |
 | `snaplii help [TASK]` | One screen with the tasks and the commands of each (`snaplii` with no command prints the same); with a task (`snaplii help top-up`), that task's commands in order and its rules. Use `snaplii <command> --help` for command flags |
 
@@ -398,7 +398,9 @@ A key that only allows transfers cannot connect. The remote server has the payme
 
 ### MCP Server (Claude, OpenClaw, Cursor, Instinct)
 
-The MCP server exposes 26 tools via the [Model Context Protocol](https://modelcontextprotocol.io/). One of them, `snaplii_submit_api_key`, is callable only by the host's secure card, and Instinct hides it together with `snaplii_init`. Works with any MCP-compatible client.
+The MCP server exposes 37 tools via the [Model Context Protocol](https://modelcontextprotocol.io/). One of them, `snaplii_submit_api_key`, is callable only by the host's secure card, and Instinct hides it together with `snaplii_init`. Works with any MCP-compatible client.
+
+Eleven of the tools are the [phone connection](#phone-quick-start), one for each `snaplii agent` command: `snaplii_agent_connect`, `snaplii_agent_connection`, `snaplii_agent_disconnect`, `snaplii_agent_balance`, `snaplii_agent_catalog`, `snaplii_agent_buy`, `snaplii_agent_order`, `snaplii_agent_order_continue` (the command's `--continue`), `snaplii_agent_top_up`, `snaplii_agent_top_up_status` and `snaplii_agent_top_up_cancel`. They share the CLI's phone connection: a user connected in one is connected in the other. Connecting takes two calls, because a tool call cannot wait for the user as long as a command does: `snaplii_agent_connect` with `agent` and `phone` returns the `match_code` to tell the user, and the same tool without `phone` waits for their approval. Instinct hides these eleven too, and the remote MCP server does not have them.
 
 #### Step 1: Install dependencies
 

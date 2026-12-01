@@ -45,6 +45,13 @@ REQUIRED_KEY_SCOPE = {**dict.fromkeys(GIFT_CARD_TOOLS, "ACQUIRY"), **dict.fromke
 # Connecting and local-only views; the remote client connects through OAuth instead.
 LOCAL_ONLY = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii_submit_api_key",
               "snaplii_dashboard"}
+# The phone connection (one tool for each `snaplii agent` command) is in the local server only: a
+# remote client's connection is an OAuth grant made from an API key. Its paragraph of instructions
+# is not in server._SERVER_INSTRUCTIONS, so nothing of it is exported.
+LOCAL_ONLY |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_agent_disconnect",
+               "snaplii_agent_balance", "snaplii_agent_catalog", "snaplii_agent_buy", "snaplii_agent_order",
+               "snaplii_agent_order_continue", "snaplii_agent_top_up", "snaplii_agent_top_up_status",
+               "snaplii_agent_top_up_cancel"}
 
 _POLL_LIMIT = "stop after two minutes without a final status and tell the user to check again later"
 

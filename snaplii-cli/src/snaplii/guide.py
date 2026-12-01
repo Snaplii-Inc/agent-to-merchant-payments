@@ -63,7 +63,7 @@ TASKS = (
 - NAME is your own name in lowercase, such as muse. Ask the user for their mobile number.
 - Tell the user the link went to `texted_to`, and that they type the code `match_code` to approve.
 - No API key is needed, and a phone with no Snaplii account signs up the same way.
-- These commands are in the CLI only: there are no MCP tools for them.
+- The local MCP server has the same as its snaplii_agent_* tools; the remote one has none.
 - A refusal has a `code` and the gateway's `message`. Tell the user what the message says; if
   they cannot connect by phone, offer an API key.
 - Then: snaplii help top-up, snaplii help buy.

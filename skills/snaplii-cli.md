@@ -21,7 +21,7 @@ This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no 
 
 **Cashback on the gift card.** Eligible gift card purchases can earn an extra **5%–10% cashback**. For example, buying a $100 grocery gift card at face value under an 8% offer earns $8 back, with the full $100 available at that grocer. Use the current offer for the exact card and amount. If the rate is unavailable, report that it is unconfirmed. Applying the card at the merchant spends its face value. Count the cashback once, when describing the gift card purchase. A voucher lowers today's price, and Snaplii Cash applied to a purchase is money the user already had: neither is newly earned cashback.
 
-**Connect by phone first.** When a connection is needed, use the phone connection: the user approves a link that Snaplii texts them, and needs no API key and no Snaplii account beforehand. With it the agent finds and buys gift cards under its own daily limit, set by Snaplii, reads the balance, and can top up Snaplii Cash from the chat, which no API key can. It exists in the CLI only. Use an API key, which the user creates in the Snaplii app, when the phone connection cannot serve: for a card's redemption code, a bill payment or a transfer; in a session that has no CLI; when the phone connection is refused; or when the user asks for a key. A session that is already connected, either way, is used as it is. The Auth section below is the API-key path.
+**Connect by phone first.** When a connection is needed, use the phone connection: the user approves a link that Snaplii texts them, and needs no API key and no Snaplii account beforehand. With it the agent finds and buys gift cards under its own daily limit, set by Snaplii, reads the balance, and can top up Snaplii Cash from the chat, which no API key can. It exists in the CLI and in the local MCP server, and not in the remote MCP server. Use an API key, which the user creates in the Snaplii app, when the phone connection cannot serve: for a card's redemption code, a bill payment or a transfer; in a session that has neither of them; when the phone connection is refused; or when the user asks for a key. A session that is already connected, either way, is used as it is. The Auth section below is the API-key path.
 
 **Top up with Apple Pay.** A top-up texts the user a pay link, and only the user pays on it. The link takes Apple Pay or Google Pay: offer that. Use Alipay only when the user asks for it.
 
@@ -69,6 +69,6 @@ This skill carries no step-by-step procedure. The tools explain themselves: read
 ## Runtime
 
 - Use the Snaplii MCP tools when the session has them, and the CLI otherwise; the Auth section above says which one each host signs in with.
-- The phone connection and top-ups exist in the CLI only, and so does `snaplii help`.
+- The phone connection and top-ups exist in the CLI and as the local MCP server's `snaplii_agent_*` tools. `snaplii help` exists in the CLI only.
 - In CLI mode, run the commands with your shell tool; do not just print them.
 - **Check for an update periodically.** At the start of a session, and once a day in a long one, run `snaplii update --check`: it asks now whether a newer version is out, and installs nothing. When one is, tell the user and update the way its `next_step` says. With the MCP tools, a result that carries `update_available` says the same.

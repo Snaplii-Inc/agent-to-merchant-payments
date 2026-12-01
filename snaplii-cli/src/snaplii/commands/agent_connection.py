@@ -3,6 +3,7 @@ from __future__ import annotations
 import shlex
 import time
 import unicodedata
+from typing import Callable, NamedTuple
 
 import click
 
@@ -40,7 +41,101 @@ CONNECT_MATCH_CODE = "connect_match_code"  # what the user types to approve; not
 CONNECT_TEXTED_TO = "connect_texted_to"  # the phone the link went to, masked, so a later run can say it again
 _WAITING_SIGN_IN = (CONNECT_TOKEN, CONNECT_AGENT_NAME, CONNECT_MATCH_CODE, CONNECT_TEXTED_TO)
 
-CONNECT_HINT = "Run 'snaplii agent connect --agent NAME --phone NUMBER' and ask the user to approve."
+
+# The phone connection is used from two places: this CLI's `snaplii agent` commands, and the MCP
+# server's snaplii_agent_* tools (mcp-server/server.py). Both call the functions below, so the
+# requests, the tokens kept and the sentences are the same. What differs is how the agent is told
+# what to do next: a sentence names a command to run here, and a tool to call there. Each function
+# that writes such a sentence takes one of these two as `actions`.
+
+
+class CliCommands:
+    """What the agent does next, as this CLI's commands."""
+
+    run = "run"
+    again = "run the command again"
+    connect_again = "Run connect again"
+    disconnect_again = "run disconnect again"
+    api_key_connect = "'snaplii init'"
+    buy = "'snaplii agent buy'"
+    buy_as_new_order = "run 'snaplii agent buy' again without --key"
+
+    def connect(self, agent: str | None = None) -> str:
+        return f"'snaplii agent connect --agent {_cli_name(agent) if agent else 'NAME'} --phone NUMBER'"
+
+    def resume_connect(self, agent: str) -> str:
+        return f"'snaplii agent connect --agent {_cli_name(agent)} --resume'"
+
+    def top_up(self, dollars: str | None = None) -> str:
+        return f"'snaplii agent top-up {dollars or 'AMOUNT'}'"
+
+    def top_up_status(self, top_up_id) -> str:
+        return f"'snaplii agent top-up-status {top_up_id}'"
+
+    def top_up_cancel(self, top_up_id) -> str:
+        return f"'snaplii agent top-up-cancel {top_up_id}'"
+
+    def order(self, order_id) -> str:
+        return f"'snaplii agent order {order_id}'"
+
+    def order_continue(self, order_id=None) -> str:
+        return f"'snaplii agent order {order_id or 'ORDER_ID'} --continue'"
+
+
+class McpTools:
+    """What the agent does next, as the MCP server's tools and their arguments."""
+
+    run = "call"
+    again = "call the tool again"
+    connect_again = "Call snaplii_agent_connect with phone again"
+    disconnect_again = "call snaplii_agent_disconnect again"
+    api_key_connect = "snaplii_connect"
+    buy = "snaplii_agent_buy"
+    buy_as_new_order = "call snaplii_agent_buy again without idempotency_key"
+
+    def connect(self, agent: str | None = None) -> str:
+        named = f'agent "{agent_id(agent)}"' if agent else "agent"
+        return f"snaplii_agent_connect with {named} and phone"
+
+    def resume_connect(self, agent: str) -> str:
+        return f'snaplii_agent_connect with agent "{agent_id(agent)}" and no phone'
+
+    def top_up(self, dollars: str | None = None) -> str:
+        return f"snaplii_agent_top_up with amount {dollars}" if dollars else "snaplii_agent_top_up"
+
+    def top_up_status(self, top_up_id) -> str:
+        return f"snaplii_agent_top_up_status with top_up_id {top_up_id}"
+
+    def top_up_cancel(self, top_up_id) -> str:
+        return f"snaplii_agent_top_up_cancel with top_up_id {top_up_id}"
+
+    def order(self, order_id) -> str:
+        return f"snaplii_agent_order with order_id {order_id}"
+
+    def order_continue(self, order_id=None) -> str:
+        return f"snaplii_agent_order_continue with order_id {order_id or 'of that order'}"
+
+
+CLI_COMMANDS = CliCommands()
+MCP_TOOLS = McpTools()
+
+
+def connect_hint(actions) -> str:
+    """How a disconnected agent connects, as one sentence."""
+    return f"{actions.run.capitalize()} {actions.connect()} and ask the user to approve."
+
+
+class PhoneNumberNeeded(Exception):
+    """A sign-in has to be started, and no phone number was given to text its link to."""
+
+
+class SignInStart(NamedTuple):
+    """What starting or resuming a sign-in gave: the request to ask the gateway about, or, when the
+    user had already approved the earlier request, the connection (and nothing left to wait for)."""
+
+    connect_token: str | None
+    seconds_between_checks: int
+    connection: dict | None
 
 
 @click.command("connect")
@@ -86,6 +181,38 @@ def agent_connect_cmd(ctx, agent, phone, region, resume, wait, timeout):
     client: GatewayClient = ctx.obj["client"]
     store: ConfigStore = ctx.obj["config_store"]
 
+    try:
+        sign_in = start_or_resume_sign_in(client, store, agent, phone, region, resume, CLI_COMMANDS,
+                                          tell=lambda line: click.echo(line, err=True))
+    except PhoneNumberNeeded:
+        raise click.UsageError(
+            "--phone is needed to start a sign-in: the user's mobile number, e.g. --phone '416 555 0100'."
+        )
+    if sign_in.connection:
+        print_json({"status": "connected", **connection_summary(sign_in.connection, CLI_COMMANDS)})
+        return
+
+    deadline = time.monotonic() + timeout
+    while True:
+        connection = collect_sign_in(client, store, sign_in.connect_token, agent, CLI_COMMANDS)
+        if connection:
+            print_json({"status": "connected", **connection_summary(connection, CLI_COMMANDS)})
+            return
+        if not wait or time.monotonic() + sign_in.seconds_between_checks > deadline:
+            print_json(pending_sign_in(store, agent, CLI_COMMANDS))
+            return
+        time.sleep(sign_in.seconds_between_checks)
+
+
+def start_or_resume_sign_in(client: GatewayClient, store: ConfigStore, agent: str, phone: str | None,
+                            region: str | None, resume: bool, actions,
+                            tell: Callable[[str], None]) -> SignInStart:
+    """Starts a new sign-in, which texts the user, or goes on with the one an earlier call started
+    (`resume`, when this configuration still waits for one). `tell` gets each line the agent is to
+    read while it waits: where the link went and the code to tell the user.
+
+    Raises PhoneNumberNeeded when a sign-in has to be started and `phone` is empty.
+    """
     connected_agent = store.get(AGENT_NAME)
     if connected_agent and agent_id(connected_agent) != agent_id(agent):
         raise ConfigError(
@@ -104,77 +231,85 @@ def agent_connect_cmd(ctx, agent, phone, region, resume, wait, timeout):
         else None
     )
     if resume and waiting_token:
-        connect_token = waiting_token
-        interval = 3
-        click.echo("Still waiting for the user to approve...", err=True)
-        _say_what_to_tell(store.get(CONNECT_TEXTED_TO), store.get(CONNECT_MATCH_CODE))
-    else:
-        if not phone:
-            raise click.UsageError(
-                "--phone is needed to start a sign-in: the user's mobile number, e.g. --phone '416 555 0100'."
-            )
-        if waiting_token:
-            # The user may already have approved the earlier request: then it is collected, and
-            # nobody is texted again. Starting another would leave that connection behind.
-            approved, _ = _collect_waiting_sign_in(client, store)
-            if approved:
-                print_json({"status": "connected", **connection_summary(approved)})
-                return
-            waiting_token = store.get_agent_secret(CONNECT_TOKEN)  # gone if it can't be used any more
-        if resume:
-            click.echo("No earlier request to go on with: starting a new sign-in.", err=True)
-        connect_token, interval = _start_sign_in(client, store, agent, phone, region, replaces=waiting_token)
+        tell("Still waiting for the user to approve...")
+        _say_what_to_tell(tell, store.get(CONNECT_TEXTED_TO), store.get(CONNECT_MATCH_CODE))
+        return SignInStart(waiting_token, 3, None)
+    if not phone:
+        raise PhoneNumberNeeded()
+    if waiting_token:
+        # The user may already have approved the earlier request: then it is collected, and
+        # nobody is texted again. Starting another would leave that connection behind.
+        approved, _ = _collect_waiting_sign_in(client, store)
+        if approved:
+            return SignInStart(None, 0, approved)
+        waiting_token = store.get_agent_secret(CONNECT_TOKEN)  # gone if it can't be used any more
+    if resume:
+        tell("No earlier request to go on with: starting a new sign-in.")
+    connect_token, interval = _start_sign_in(client, store, agent, phone, region, waiting_token, actions, tell)
+    return SignInStart(connect_token, interval, None)
 
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            result = client.collect_agent_token(connect_token)
-        except GatewayApiError as e:
-            if e.status_code == 401:  # the swap needs no token either
-                raise ConnectError(_NO_PHONE_CONNECTIONS) from e
-            if e.body.get("code") != "invalid-connect-token":
-                raise
-            # The temporary token can't be used any more. The token held, if any, still works.
-            store.update_agent_connection(remove=_WAITING_SIGN_IN)
-            raise ConnectError(
-                "This sign-in request can't be used any more: it expired, a newer one replaced it, or its "
-                "token was already collected. Run connect again to start a new one."
-            )
-        if result.get("status") == "connected":
-            _keep_agent_token(store, result, agent)
-            print_json({"status": "connected", **connection_summary(result)})
-            return
-        if not wait or time.monotonic() + interval > deadline:
-            pending = {
-                "status": "pending",
-                "message": "The user hasn't approved yet. Tell them the match code, then run "
-                f"'snaplii agent connect --agent {_cli_name(agent)} --resume' to keep waiting.",
-            }
-            if store.get(CONNECT_MATCH_CODE):
-                pending["match_code"] = store.get(CONNECT_MATCH_CODE)
-            if store.get(CONNECT_TEXTED_TO):
-                pending["texted_to"] = store.get(CONNECT_TEXTED_TO)
-            print_json(pending)
-            return
-        time.sleep(interval)
+
+def collect_sign_in(client: GatewayClient, store: ConfigStore, connect_token: str, agent: str,
+                    actions) -> dict | None:
+    """Asks the gateway once whether the user approved. Returns the connection, with its long-term
+    token kept, or None while the user hasn't approved yet."""
+    try:
+        result = client.collect_agent_token(connect_token)
+    except GatewayApiError as e:
+        if e.status_code == 401:  # the swap needs no token either
+            raise ConnectError(no_phone_connections(actions)) from e
+        if e.body.get("code") != "invalid-connect-token":
+            raise
+        # The temporary token can't be used any more. The token held, if any, still works.
+        store.update_agent_connection(remove=_WAITING_SIGN_IN)
+        raise ConnectError(
+            "This sign-in request can't be used any more: it expired, a newer one replaced it, or its "
+            f"token was already collected. {actions.connect_again} to start a new one."
+        )
+    if result.get("status") != "connected":
+        return None
+    _keep_agent_token(store, result, agent)
+    return result
+
+
+def pending_sign_in(store: ConfigStore, agent: str, actions, just_texted: bool = False) -> dict:
+    """What the agent is told while the user hasn't approved: the code to tell them, and how to go
+    on waiting. `just_texted` when this is the answer to the call that started the sign-in."""
+    keep_waiting = f"{actions.run} {actions.resume_connect(agent)}"
+    pending = {
+        "status": "pending",
+        "message": (
+            "Snaplii texted the user a sign-in link. Tell them the match code: they open the link and "
+            f"type it there, to approve. Then {keep_waiting} to wait for them."
+            if just_texted else
+            f"The user hasn't approved yet. Tell them the match code, then {keep_waiting} to keep waiting."
+        ),
+    }
+    if store.get(CONNECT_MATCH_CODE):
+        pending["match_code"] = store.get(CONNECT_MATCH_CODE)
+    if store.get(CONNECT_TEXTED_TO):
+        pending["texted_to"] = store.get(CONNECT_TEXTED_TO)
+    return pending
 
 
 @click.command("connection")
 @click.pass_context
 def agent_connection_cmd(ctx):
     """Sign in with the phone connection's long-term token and show this agent's daily limit."""
-    client: GatewayClient = ctx.obj["client"]
-    store: ConfigStore = ctx.obj["config_store"]
+    print_json(connection(ctx.obj["client"], ctx.obj["config_store"], CLI_COMMANDS))
 
+
+def connection(client: GatewayClient, store: ConfigStore, actions) -> dict:
+    """Signs in with the long-term token: which agent this is and its daily limit."""
     token = store.get_agent_secret(AGENT_TOKEN)
     if not token:
-        raise ConnectError("This agent isn't connected by phone yet. " + CONNECT_HINT)
+        raise ConnectError("This agent isn't connected by phone yet. " + connect_hint(actions))
     try:
-        connection = client.get_agent_connection(token)
+        answered = client.get_agent_connection(token)
     except GatewayApiError as e:
-        raise_if_not_signed_in(e)
+        raise_if_not_signed_in(e, client, store, actions)
         raise
-    print_json({"status": "connected", **connection_summary(connection)})
+    return {"status": "connected", **connection_summary(answered, actions)}
 
 
 @click.command("disconnect")
@@ -187,9 +322,11 @@ def agent_disconnect_cmd(ctx):
     'snaplii init' is not touched. A sign-in the user already approved is collected first, so the
     connection it replaced is the one that ends.
     """
-    client: GatewayClient = ctx.obj["client"]
-    store: ConfigStore = ctx.obj["config_store"]
+    print_json(disconnect(ctx.obj["client"], ctx.obj["config_store"], CLI_COMMANDS))
 
+
+def disconnect(client: GatewayClient, store: ConfigStore, actions) -> dict:
+    """Ends this agent's phone connection and removes its tokens."""
     try:
         approved, still_waiting = _collect_waiting_sign_in(client, store)
     except (GatewayApiError, GatewayConnectionError):
@@ -205,31 +342,31 @@ def agent_disconnect_cmd(ctx):
         # next disconnect collects its token and ends that connection.
         raise ConnectError(
             "This agent isn't connected by phone, so there is nothing to disconnect." + waiting_note
-            + (" If they did, run disconnect again to end that connection." if still_waiting else "")
+            + (f" If they did, {actions.disconnect_again} to end that connection." if still_waiting else "")
         )
     agent = store.get(AGENT_NAME)
     try:
         client.disconnect_agent(token)
         message = (
-            "This agent is disconnected. To connect it again, run "
-            f"'snaplii agent connect --agent {_cli_name(agent) if agent else 'NAME'} --phone NUMBER' "
+            f"This agent is disconnected. To connect it again, {actions.run} {actions.connect(agent)} "
             "and ask the user to approve."
         )
     except GatewayApiError as e:
         if not token_stopped_working(e):
-            # The token is kept, so running disconnect again can still end it.
-            raise_if_not_signed_in(e)
+            # The token is kept, so disconnecting again can still end it.
+            raise_if_not_signed_in(e, client, store, actions)
             raise
         message = (
             "This agent's token had already stopped working: it was disconnected, "
             "or it was connected again from somewhere else."
         )
     store.update_agent_connection(remove=(AGENT_TOKEN, AGENT_NAME, AGENT_ORIGIN, *_WAITING_SIGN_IN))
-    print_json({"status": "disconnected", "agent": agent, "message": message + waiting_note})
+    return {"status": "disconnected", "agent": agent, "message": message + waiting_note}
 
 
 def _start_sign_in(client: GatewayClient, store: ConfigStore, agent: str, phone: str,
-                   region: str | None, replaces: str | None) -> tuple[str, int]:
+                   region: str | None, replaces: str | None, actions,
+                   tell: Callable[[str], None]) -> tuple[str, int]:
     """Starts a new sign-in request, which texts the user, and keeps what it waits for.
 
     A long-term token held from this gateway goes along and is kept: the user's approval replaces
@@ -240,7 +377,7 @@ def _start_sign_in(client: GatewayClient, store: ConfigStore, agent: str, phone:
     same_gateway = store.get(AGENT_ORIGIN) == client.origin
     held_token = store.get_agent_secret(AGENT_TOKEN) if same_gateway else None
     started = _call_connect(lambda: client.start_agent_connect(
-        agent, phone, region=region, agent_token=held_token, replaces=replaces))
+        agent, phone, region=region, agent_token=held_token, replaces=replaces), actions)
     store.update_agent_connection(
         tokens={CONNECT_TOKEN: started["connect_token"]},
         fields={
@@ -251,7 +388,7 @@ def _start_sign_in(client: GatewayClient, store: ConfigStore, agent: str, phone:
         },
         remove=_WAITING_SIGN_IN if same_gateway else (AGENT_TOKEN, AGENT_NAME, *_WAITING_SIGN_IN),
     )
-    _say_what_to_tell(started.get("texted_to"), started.get("match_code"))
+    _say_what_to_tell(tell, started.get("texted_to"), started.get("match_code"))
     return started["connect_token"], int(started.get("interval", 3))
 
 
@@ -286,39 +423,34 @@ def _collect_waiting_sign_in(client: GatewayClient, store: ConfigStore) -> tuple
     return None, True
 
 
-def _say_what_to_tell(texted_to: str | None, code: str | None) -> None:
+def _say_what_to_tell(tell: Callable[[str], None], texted_to: str | None, code: str | None) -> None:
     """Tells the agent where the link went, and the code its user has to type on their phone."""
     if not texted_to and not code:
         # A gateway in its dev sign-in mode: it approves the request itself.
-        click.echo(
-            "No text and no code: this gateway signs agents in as its configured test user.",
-            err=True,
-        )
+        tell("No text and no code: this gateway signs agents in as its configured test user.")
         return
     if texted_to:
-        click.echo(f"Snaplii texted a sign-in link to {texted_to}.", err=True)
+        tell(f"Snaplii texted a sign-in link to {texted_to}.")
     if code:
-        click.echo(
-            f"Tell the user this code. They open the link and type it there, to approve: {code}",
-            err=True,
-        )
+        tell(f"Tell the user this code. They open the link and type it there, to approve: {code}")
 
 
-def _call_connect(request):
+def _call_connect(request, actions):
     """Starts a sign-in. Starting one needs no token, so a 401 there means the gateway doesn't take
     phone connections at all."""
     try:
         return request()
     except GatewayApiError as e:
         if e.status_code == 401:
-            raise ConnectError("Nothing was sent to the user's phone. " + _NO_PHONE_CONNECTIONS) from e
+            raise ConnectError("Nothing was sent to the user's phone. " + no_phone_connections(actions)) from e
         raise
 
 
-_NO_PHONE_CONNECTIONS = (
-    "This gateway doesn't take phone connections right now. Connect with an API key ('snaplii init') "
-    "instead, or try again later."
-)
+def no_phone_connections(actions) -> str:
+    return (
+        f"This gateway doesn't take phone connections right now. Connect with an API key "
+        f"({actions.api_key_connect}) instead, or try again later."
+    )
 
 
 def token_stopped_working(e: GatewayApiError) -> bool:
@@ -329,32 +461,30 @@ def token_stopped_working(e: GatewayApiError) -> bool:
     return e.status_code == 401 and isinstance(message, str) and "agent token" in message.lower()
 
 
-def raise_if_not_signed_in(e: GatewayApiError) -> None:
+def raise_if_not_signed_in(e: GatewayApiError, client: GatewayClient, store: ConfigStore, actions) -> None:
     """Turns a 401 from a call made with the long-term token into what the agent does about it."""
     if token_stopped_working(e):
         # The user may have approved the sign-in this configuration waits for, which replaced the
         # token: asked about once here, so the agent never has to guess.
-        ctx = click.get_current_context(silent=True)
-        if ctx and ctx.obj and "config_store" in ctx.obj:
-            try:
-                approved, still_waiting = _collect_waiting_sign_in(ctx.obj["client"], ctx.obj["config_store"])
-            except (GatewayApiError, GatewayConnectionError):
-                approved, still_waiting = None, False
-            if approved:
-                raise ConnectError(
-                    "The user approved this agent's new sign-in, which replaced its token. The new token is "
-                    "kept now: run the command again."
-                ) from e
-            if still_waiting:
-                agent = ctx.obj["config_store"].get(CONNECT_AGENT_NAME) or "NAME"
-                raise ConnectError(
-                    "This agent's token stopped working, and the sign-in it waits for isn't approved yet. "
-                    "Ask the user to open the link texted to them and approve it, then run "
-                    f"'snaplii agent connect --agent {_cli_name(agent)} --resume'."
-                ) from e
+        try:
+            approved, still_waiting = _collect_waiting_sign_in(client, store)
+        except (GatewayApiError, GatewayConnectionError):
+            approved, still_waiting = None, False
+        if approved:
+            raise ConnectError(
+                "The user approved this agent's new sign-in, which replaced its token. The new token is "
+                f"kept now: {actions.again}."
+            ) from e
+        if still_waiting:
+            agent = store.get(CONNECT_AGENT_NAME) or "NAME"
+            raise ConnectError(
+                "This agent's token stopped working, and the sign-in it waits for isn't approved yet. "
+                "Ask the user to open the link texted to them and approve it, then "
+                f"{actions.run} {actions.resume_connect(agent)}."
+            ) from e
         raise ConnectError(
             "This agent isn't connected any more: it was disconnected, "
-            "or it was connected again from somewhere else. " + CONNECT_HINT
+            "or it was connected again from somewhere else. " + connect_hint(actions)
         ) from e
     if e.status_code == 401:
         raise ConnectError(
@@ -375,7 +505,7 @@ def agent_id(name: str) -> str:
     return kept[:32]
 
 
-def connection_summary(connection: dict) -> dict:
+def connection_summary(connection: dict, actions) -> dict:
     """What is safe to print about a phone connection: never a token."""
     cents = connection.get("daily_limit_cents")
     currency = connection.get("currency")
@@ -392,7 +522,7 @@ def connection_summary(connection: dict) -> dict:
     if connection.get("can_buy") is False:
         summary["message"] = (
             "This connection has no access to Snaplii of its own, so the agent can't buy until it "
-            "connects again. " + CONNECT_HINT
+            "connects again. " + connect_hint(actions)
         )
     return summary
 
