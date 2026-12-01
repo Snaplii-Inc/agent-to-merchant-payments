@@ -31,6 +31,8 @@ and money sent to a phone number.
 ALWAYS = """\
 Always
   - Every result is JSON. Do what its next_step, retry_hint or next_action says.
+  - To sign in, connect by phone first: snaplii help connect. An API key is for card codes,
+    bills and transfers, or when the phone connection is refused.
   - A purchase charges at once. A bill payment cannot be undone. A transfer can be cancelled
     for about 5 minutes, then it sends itself.
   - An API key is scoped and revocable. Its daily limit covers gift cards only; bill payments
@@ -56,6 +58,7 @@ TASKS = (
   snaplii agent connection                                       this agent and its daily limit
   snaplii agent disconnect                                       ends the connection
 
+- This is the way to sign in first. An API key comes second: snaplii help api-key.
 - NAME is your own name in lowercase, such as muse. Ask the user for their mobile number.
 - Tell the user the link went to `texted_to`, and that they type the code `match_code` to approve.
 - No API key is needed, and a phone with no Snaplii account signs up the same way.
@@ -70,13 +73,14 @@ TASKS = (
         commands=("agent top-up", "agent top-up-status", "agent top-up-cancel"),
         other_names=("topup", "top_up", "add-cash", "add-funds", "fund", "deposit"),
         text="""\
-  snaplii agent top-up AMOUNT [--payment-method stripe|alipay]    texts the user a pay link
-  snaplii agent top-up-status TOP_UP_ID                           until CREDITED, or it ended
-  snaplii agent top-up-cancel TOP_UP_ID                           takes back an unpaid top-up
+  snaplii agent top-up AMOUNT               texts the user a pay link for Apple Pay or Google Pay
+  snaplii agent top-up-status TOP_UP_ID     until CREDITED, or it ended
+  snaplii agent top-up-cancel TOP_UP_ID     takes back an unpaid top-up
 
 - It needs the phone connection: snaplii help connect.
 - Only the user pays, on the texted link. Tell them where it went, then check the status
   every few seconds.
+- Apple Pay is the way to offer. Add --payment-method alipay only when the user asks for Alipay.
 - One unpaid top-up at a time: cancel it to change the amount or the payment method.
 - An order that waited for money continues after CREDITED: snaplii agent order ORDER_ID --continue
 - With no phone connection, the user adds money in the Snaplii app: Wallet → Add Cash.
@@ -94,8 +98,10 @@ TASKS = (
   snaplii config doctor                diagnostics, without logging in
   snaplii config clear                 log out on this machine
 
-- find, buy, cards, balance, bill and send need it. When has_valid_token is false, do what
-  next_action says, then check again.
+- Connect by phone first: snaplii help connect. A key is for cards, bill and send, for a
+  session with no phone connection, or when the user asks for one.
+- With a key, has_valid_token must be true. When it is false, do what next_action says,
+  then check again.
 - The user makes a key in the Snaplii app: More → Payment Methods → AI Payment Management →
   + New API Key.
 - The key never passes through you: not the chat, a file, your shell tool or a command
@@ -106,14 +112,16 @@ TASKS = (
     Task(
         name="find",
         title="Find a card and its cashback",
-        commands=("browse tags", "browse brand", "smart cashback", "agent catalog"),
+        commands=("agent catalog", "browse tags", "browse brand", "smart cashback"),
         other_names=("browse", "search", "cashback", "discount", "deal", "coupon", "save",
                      "catalog", "recommend", "smart", "brands"),
         text="""\
+With the phone connection
+  snaplii agent catalog [BRAND_ID]                              brands, or a brand's cards with item_id
+With an API key
   snaplii browse tags                                           categories and brands, with rates
   snaplii browse brand --id BRAND_ID                            a brand's cards, each with its item_id
   snaplii smart cashback --brand-id BRAND_ID --amount AMOUNT    estimated cashback
-  snaplii agent catalog [BRAND_ID]                              the same, with the phone connection
 
 - The catalog is already the user's country (`country` in config show). Do not ask for it.
 - A FIXED card has one amount; a VARIABLE card a min and a max. Use the values returned.
@@ -124,15 +132,15 @@ TASKS = (
     Task(
         name="buy",
         title="Buy a gift card",
-        commands=("quote", "purchase", "agent buy", "agent order"),
+        commands=("agent buy", "agent order", "quote", "purchase"),
         other_names=("purchase", "quote", "order", "gift-card"),
         text="""\
-With an API key
-  snaplii quote --item-id ITEM_ID --price AMOUNT       the price; nothing is charged
-  snaplii purchase --item-id ITEM_ID --price AMOUNT    charges at once
 With the phone connection
   snaplii agent buy --item-id ITEM_ID --price AMOUNT   charges at once
   snaplii agent order ORDER_ID [--continue]            an order, or continue one after a top-up
+With an API key
+  snaplii quote --item-id ITEM_ID --price AMOUNT       the price; nothing is charged
+  snaplii purchase --item-id ITEM_ID --price AMOUNT    charges at once
 
 - ITEM_ID is {cardBrandId}-{cardTemplateId}, copied verbatim from `browse brand` or
   `agent catalog`. A well-formed ID of another card buys that card: check the quote's
@@ -167,11 +175,11 @@ With the phone connection
     Task(
         name="balance",
         title="Check Snaplii Cash",
-        commands=("balance", "agent balance"),
+        commands=("agent balance", "balance"),
         other_names=("cash", "funds", "snaplii-cash"),
         text="""\
-  snaplii balance          with an API key
   snaplii agent balance    with the phone connection; also what is left of the agent's limit
+  snaplii balance          with an API key
 
 - Report only a balance you read. The currency is the account's own: CAD or USD.
 - A balance of 0 is normal for a new account: snaplii help top-up.
