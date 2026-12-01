@@ -354,7 +354,7 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | `snaplii transfer status --order-no NO [--wait] [--timeout S]` | Get a transfer's state; polling defaults to a 120-second timeout |
 | `snaplii transfer list [--status S]` | List transfers, newest first |
 | `snaplii agent connect` / `connection` / `disconnect` / `balance` / `catalog` / `buy` / `order` / `top-up` / `top-up-status` / `top-up-cancel` | The phone connection, side by side with `init`: Snaplii texts the user a sign-in link, and the agent can then ask the user to top up Snaplii Cash (by a texted pay link) and buy gift cards under its own daily limit. Its token is kept like the session. CLI only, with no MCP tools; see the skill's Step 8 |
-| `snaplii update` | Check for and install a CLI update |
+| `snaplii update [--check]` | Check for and install a CLI update. With `--check` it only reports whether a newer version is out and how to update this install |
 | `snaplii help [TASK]` | One screen with the tasks and the commands of each (`snaplii` with no command prints the same); with a task (`snaplii help top-up`), that task's commands in order and its rules. Use `snaplii <command> --help` for command flags |
 
 In Instinct, only `help`, `update`, `--version`, and `config` run; every other command answers `auth_state=mcp_required` and points to the `snaplii_connect` MCP tool.

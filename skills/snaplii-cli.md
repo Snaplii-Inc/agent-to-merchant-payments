@@ -71,3 +71,4 @@ This skill carries no step-by-step procedure. The tools explain themselves: read
 - Use the Snaplii MCP tools when the session has them, and the CLI otherwise; the Auth section above says which one each host signs in with.
 - The phone connection and top-ups exist in the CLI only, and so does `snaplii help`.
 - In CLI mode, run the commands with your shell tool; do not just print them.
+- **Check for an update periodically.** At the start of a session, and once a day in a long one, run `snaplii update --check`: it asks now whether a newer version is out, and installs nothing. When one is, tell the user and update the way its `next_step` says. With the MCP tools, a result that carries `update_available` says the same.

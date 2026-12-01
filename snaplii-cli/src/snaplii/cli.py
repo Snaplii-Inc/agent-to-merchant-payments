@@ -21,7 +21,7 @@ from snaplii.commands.transfer import transfer_group
 from snaplii.config_store import ConfigStore
 from snaplii.exceptions import AuthError, ConfigError, SnapliiCliError
 from snaplii.output import print_error, print_json
-from snaplii.version_check import check_for_update
+from snaplii.version_check import check_for_update, check_now, installed_in_this_environment
 
 _VERSION = pkg_version("snaplii-cli")
 _DEFAULT_BASE_URL = "https://aipayment.snaplii.com"
@@ -104,10 +104,51 @@ main.add_command(agent_group)
 main.add_command(config_group)
 
 
+def _update_check(store) -> dict:
+    """What `snaplii update --check` prints: whether a newer snaplii-cli is out, asked of PyPI
+    now, and how this install is updated. Installs nothing."""
+    if Version(_VERSION).is_prerelease:
+        return {"status": "candidate-pinned", "version": _VERSION,
+                "next_step": ("A prerelease is not updated from PyPI. Keep the CLI and the skill that came "
+                              "in the same bundle, or install a newer bundle with its own installer.")}
+    found = check_now(store, current=_VERSION)
+    if "error" in found:
+        return {"status": "check-failed", "version": _VERSION,
+                "next_step": ("PyPI could not be read, so it is not known whether a newer version is out. "
+                              "Go on with the task, and check again later.")}
+    if not found["update_available"]:
+        return {"status": "up-to-date", "version": _VERSION, "latest": found["latest"]}
+    from snaplii.version_check import is_editable_install
+    if is_editable_install("snaplii-cli"):
+        how = "This is an editable install from a checkout: run 'git pull' there."
+    elif installed_in_this_environment("snaplii-mcp"):
+        # The installer builds the CLI and the MCP server together; pip would upgrade one of them.
+        how = (f"Tell the user a newer version is out. This environment also holds the MCP server, so "
+               f"update both with the installer: clone the release tag v{found['latest']} into a fresh "
+               "directory and run its scripts/install.py with --source pointing at it and the flags "
+               "used before. Do not run 'snaplii update' here: it would upgrade the CLI only.")
+    else:
+        how = "Tell the user a newer version is out, then run 'snaplii update' to install it."
+    return {"status": "update-available", "version": _VERSION, "latest": found["latest"], "next_step": how}
+
+
 @main.command("update")
+@click.option("--check", "check_only", is_flag=True,
+              help="Only check: say whether a newer version is out and how to update this install. "
+                   "Installs nothing.")
 @click.pass_context
-def update_cmd(ctx):
-    """Check for and install the latest snaplii-cli from PyPI."""
+def update_cmd(ctx, check_only):
+    """Check for and install the latest snaplii-cli from PyPI.
+
+    Each run asks PyPI now, whatever the daily check last saw. With --check
+    it stops there: it prints `status` (up-to-date, update-available,
+    check-failed or candidate-pinned) and, when there is something to do, a
+    `next_step` that fits how this CLI was installed. Run it at the start of
+    a session, or once a day.
+    """
+    if check_only:
+        print_json(_update_check(ctx.obj["config_store"]))
+        return
     if Version(_VERSION).is_prerelease:
         print_json({"status": "candidate-pinned", "version": _VERSION,
                     "action": ("A prerelease is not updated from PyPI. Repeat the README's install "

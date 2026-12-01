@@ -40,6 +40,37 @@ def update_hint(package: str) -> str:
     return f"pip install -U {package}"
 
 
+def installed_in_this_environment(package: str) -> bool:
+    """True when ``package`` is installed beside this one, as the installer puts the MCP server
+    beside the CLI. Updating one of them alone would leave the other behind."""
+    try:
+        distribution(package)
+        return True
+    except Exception:
+        return False
+
+
+def check_now(store, package: str = "snaplii-cli", current: str | None = None) -> dict:
+    """Ask PyPI now, whatever the daily cache holds, and keep the answer for the daily check.
+
+    Returns {'current', 'latest', 'update_available'}, or {'current', 'error'} when PyPI could
+    not be read. Unlike check_for_update it says so: the caller asked, and "no answer" must not
+    read as "up to date". Never raises."""
+    current = current or pkg_version(package)
+    try:
+        response = httpx.get(f"https://pypi.org/pypi/{package}/json", timeout=5.0)
+        response.raise_for_status()
+        latest = response.json()["info"]["version"]
+        update_available = _parse_version(latest) > _parse_version(current)
+    except Exception as problem:
+        return {"current": current, "error": type(problem).__name__}
+    try:
+        store.set(f"_version_check_{package.replace('-', '_')}", {"latest": latest, "checked_at": time.time()})
+    except Exception:
+        pass  # a config that cannot be written must not hide the answer
+    return {"current": current, "latest": latest, "update_available": update_available}
+
+
 def check_for_update(store, package: str = "snaplii-cli",
                      allow_network: bool = True) -> dict | None:
     """Return {'current': ..., 'latest': ...} if a newer version of ``package``
