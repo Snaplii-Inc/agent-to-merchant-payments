@@ -470,7 +470,7 @@ snaplii agent connection                                              # this age
 1. `--agent` is your own name in lowercase, such as `muse` or `grok`. `--phone` is the user's mobile number; ask for it if you don't have it.
 2. The first command returns `"status": "pending"` with `texted_to` and `match_code`. Tell the user that a sign-in link was texted to `texted_to`, and that they open it and type the code `match_code` to approve. The text doesn't contain the code.
 3. Run the `--resume` command to wait for the approval. It prints `"status": "connected"` and this agent's `daily_limit`. If it returns `pending` again, run it again.
-4. A refusal carries a `code`. `phone-not-allowlisted`: this phone number can't use the phone connection yet. `unknown-agent`: this agent's name can't connect. Tell the user, and offer the API key in [Auth](#auth) instead.
+4. A refusal carries a `code` and the gateway's `message`. Tell the user what the message says; if they can't connect by phone, offer the API key in [Auth](#auth) instead.
 
 The token is kept in the system keychain (or in the owner-only config file, on hosts where Snaplii keeps its session there) and is never printed. Running `connect` again keeps this agent's current phone connection working until the user approves; the approval replaces it, with its daily limit. `snaplii agent connection` also shows `can_buy`: `false` means connect again before buying.
 
