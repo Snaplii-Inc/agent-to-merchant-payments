@@ -36,9 +36,9 @@ def test_the_guide_states_the_item_id_format_where_cards_are_bought():
 
 
 @pytest.mark.parametrize("relative", [
-    "clawhub-publish/SKILL.md", "claude-plugin/skills/snaplii-cli/SKILL.md", "cursor-plugin/skills/snaplii-cli/SKILL.md",
-    "clawhub-autopilot/SKILL.md", "claude-plugin/skills/snaplii-autopilot/SKILL.md",
-    "cursor-plugin/skills/snaplii-autopilot/SKILL.md",
+    "clawhub-publish/snaplii-cli.md", "claude-plugin/skills/snaplii-cli/snaplii-cli.md", "cursor-plugin/skills/snaplii-cli/snaplii-cli.md",
+    "clawhub-autopilot/snaplii-autopilot.md", "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
+    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
 ])
 def test_every_skill_sends_the_agent_to_the_buying_guide(relative):
     assert "`snaplii help buy`" in (ROOT / relative).read_text()

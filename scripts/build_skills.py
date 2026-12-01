@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Build every agent's SKILL.md from the one source of its skill.
+"""Put the core of each skill beside every agent's SKILL.md.
 
-A skill is written once, in skills/<skill>.md, and every agent gets the same file: the standalone
-folder (ClawHub, Muse and any agent that reads SKILL.md) and the Claude Code and Cursor plugins.
-This script writes those files; they are checked in, and never edited by hand.
+A skill is written once, in skills/<skill>.md: the core. Each agent has a short SKILL.md of its
+own (the standalone folder for ClawHub, Muse and any agent that reads SKILL.md; the Claude Code
+plugin; the Cursor plugin), which tells the agent to read the core and adds only what is
+particular to that agent. An agent installs its skill folder alone, so the core has to be in that
+folder: this script writes it there as <skill>.md, the same text in every folder. Those copies are
+checked in, and never edited by hand; the SKILL.md files are written by hand.
 
-    python3 scripts/build_skills.py            write the SKILL.md files
-    python3 scripts/build_skills.py --check    change nothing; exit 1 if a file differs from its source
+    python3 scripts/build_skills.py            write the core beside each SKILL.md
+    python3 scripts/build_skills.py --check    change nothing; exit 1 if a copy differs from its source
 
 Two placeholders in a source are filled here: {{version}} (the CLI's version) and {{auth}} (the
-sign-in section that snaplii.auth renders, which scripts/sync_muse_auth_docs.py also checks).
+sign-in section that snaplii.auth renders, which scripts/sync_muse_auth_docs.py also checks). The
+source's front matter stays in skills/: it holds the description every SKILL.md repeats.
 """
 from __future__ import annotations
 
@@ -22,19 +26,22 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "snaplii-cli" / "src"))
 from snaplii import auth  # noqa: E402
 
-# Where agents install each skill from. Every file of a skill is the same text.
-OUTPUTS = {
+# The folder each agent installs a skill from. It holds the agent's SKILL.md and the core.
+FOLDERS = {
     "snaplii-cli": (
-        "clawhub-publish/SKILL.md",
-        "claude-plugin/skills/snaplii-cli/SKILL.md",
-        "cursor-plugin/skills/snaplii-cli/SKILL.md",
+        "clawhub-publish",
+        "claude-plugin/skills/snaplii-cli",
+        "cursor-plugin/skills/snaplii-cli",
     ),
     "snaplii-autopilot": (
-        "clawhub-autopilot/SKILL.md",
-        "claude-plugin/skills/snaplii-autopilot/SKILL.md",
-        "cursor-plugin/skills/snaplii-autopilot/SKILL.md",
+        "clawhub-autopilot",
+        "claude-plugin/skills/snaplii-autopilot",
+        "cursor-plugin/skills/snaplii-autopilot",
     ),
 }
+# The core as each folder holds it: <folder>/<skill>.md, the same text in every folder of a skill.
+OUTPUTS = {skill: tuple(f"{folder}/{skill}.md" for folder in folders) for skill, folders in FOLDERS.items()}
+FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n+", re.S)
 PLACEHOLDER = re.compile(r"\{\{([a-z_]+)\}\}")
 
 
@@ -47,8 +54,19 @@ def cli_version(root: Path = ROOT) -> str:
     return re.search(r'^version = "([^"]+)"$', text, re.M).group(1)
 
 
+def description(skill: str, root: Path = ROOT) -> str:
+    """The skill's description, from its source's front matter: what every SKILL.md of it repeats."""
+    text = (root / "skills" / f"{skill}.md").read_text(encoding="utf-8")
+    return re.search(r'^description: "(.*)"$', FRONT_MATTER.match(text).group(1), re.M).group(1)
+
+
 def compose(source_text: str, *, version: str, source: str) -> str:
-    """The skill as agents get it: the source with the version and the sign-in section filled in."""
+    """The core as agents get it: the source without its front matter, with the version and the
+    sign-in section filled in."""
+    front_matter = FRONT_MATTER.match(source_text)
+    if not front_matter:
+        raise SkillSourceError(f"{source}: no front matter with the skill's name and description")
+    source_text = source_text[front_matter.end():]
     values = {"version": version, "auth": auth.render_auth_skill_block().rstrip()}
     unknown = sorted(set(PLACEHOLDER.findall(source_text)) - set(values))
     if unknown:

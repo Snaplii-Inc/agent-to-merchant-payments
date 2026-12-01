@@ -1,8 +1,9 @@
-"""Each skill is written once, in skills/<skill>.md, and every agent gets the same file.
-scripts/build_skills.py writes the SKILL.md files that agents install.
+"""Each skill is written once, in skills/<skill>.md: the core. Every agent has a short SKILL.md
+of its own that tells it to read the core and adds only what is particular to that agent.
+scripts/build_skills.py puts the core beside each SKILL.md, the same text in every folder.
 
-So: a built file is never edited by hand, no agent has a version of its own, a skill stays
-short, and it sends the agent to `snaplii help` for the procedure it does not carry."""
+So: a built core is never edited by hand, a SKILL.md carries no skill text of its own, the core
+stays short, and it sends the agent to `snaplii help` for the procedure it does not carry."""
 import importlib.util
 import shutil
 import subprocess
@@ -22,7 +23,13 @@ spec.loader.exec_module(build_skills)
 
 SKILLS = ("snaplii-cli", "snaplii-autopilot")
 ALL_OUTPUTS = sorted(output for outputs in build_skills.OUTPUTS.values() for output in outputs)
-CLI_SKILL = (ROOT / "clawhub-publish/SKILL.md").read_text()
+SKILL_FILES = sorted((skill, f"{folder}/SKILL.md") for skill, folders in build_skills.FOLDERS.items()
+                     for folder in folders)
+# The core of the snaplii-cli skill, as agents get it.
+CLI_SKILL = (ROOT / "clawhub-publish/snaplii-cli.md").read_text()
+# What a SKILL.md may name of its own agent, by the folder it is in.
+AGENT_WORDS = {"claude-plugin": ("Claude Code", "Claude in Chrome", "/plugin", "/mcp", "/chrome"),
+               "cursor-plugin": ("Cursor",)}
 
 
 def run_build(*args):
@@ -41,26 +48,58 @@ def checkout(tmp_path):
     return tmp_path
 
 
-def test_every_built_skill_matches_its_source():
+def test_every_built_core_matches_its_source():
     result = run_build("--check")
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_a_skill_has_one_source_and_three_places_it_is_installed_from():
+def test_a_skill_has_one_source_and_three_folders_it_is_installed_from():
     assert set(build_skills.OUTPUTS) == set(SKILLS)
     assert len(ALL_OUTPUTS) == len(set(ALL_OUTPUTS)) == 6
-    # skills/ holds the two sources and nothing else: no file per agent.
+    # skills/ holds the two sources and nothing else.
     assert sorted(path.name for path in (ROOT / "skills").iterdir()) == ["snaplii-autopilot.md", "snaplii-cli.md"]
+    # A folder an agent installs holds its SKILL.md and the core, and no other skill text.
+    for skill, folders in build_skills.FOLDERS.items():
+        for folder in folders:
+            assert sorted(path.name for path in (ROOT / folder).glob("*.md")) == ["SKILL.md", f"{skill}.md"], folder
 
 
 @pytest.mark.parametrize("skill", SKILLS)
-def test_every_agent_gets_the_same_skill_file(skill):
+def test_every_agent_gets_the_same_core(skill):
     texts = {(ROOT / output).read_bytes() for output in build_skills.OUTPUTS[skill]}
     assert len(texts) == 1, skill
 
 
+@pytest.mark.parametrize("skill, relative", SKILL_FILES)
+def test_an_agents_skill_file_leads_to_the_core_and_adds_only_its_own_lines(skill, relative):
+    text = (ROOT / relative).read_text()
+    core = f"{skill}.md"
+    # The front matter is what makes an agent load the skill: the same description for every agent.
+    assert text.startswith(f'---\nname: {skill}\ndescription: "{build_skills.description(skill)}"\n---\n'), relative
+    body = text.split("\n---\n", 1)[1]
+    first = next(line for line in body.splitlines() if line and not line.startswith("#"))
+    assert first.startswith(f"**Before you do anything with this skill, read [{core}]({core}), the file beside this one.**")
+    assert (ROOT / relative).with_name(core).is_file()
+    # It carries no skill text of its own: a few lines for its agent at most, and no command to run.
+    assert len(text.splitlines()) <= 20, relative
+    assert "```" not in text and "## Auth" not in text and "snaplii help" not in text
+    assert "<!--" not in text
+    # It names no agent but its own.
+    for folder, words in AGENT_WORDS.items():
+        if not relative.startswith(folder):
+            for word in words:
+                assert word not in body, (relative, word)
+
+
+def test_the_standalone_skill_files_add_nothing_of_their_own():
+    # ClawHub, Muse and any other agent read these: what they need is all in the core.
+    for skill, relative in SKILL_FILES:
+        if relative.startswith("clawhub-"):
+            assert "\n## " not in (ROOT / relative).read_text(), relative
+
+
 @pytest.mark.parametrize("output", ALL_OUTPUTS)
-def test_a_hand_edit_to_a_built_skill_is_caught_and_not_overwritten_by_the_check(checkout, output):
+def test_a_hand_edit_to_a_built_core_is_caught_and_not_overwritten_by_the_check(checkout, output):
     path = checkout / output
     edited = path.read_text().replace("Snaplii", "Snaplee", 1)
     path.write_text(edited)
@@ -74,7 +113,7 @@ def test_a_hand_edit_to_a_built_skill_is_caught_and_not_overwritten_by_the_check
 
 
 @pytest.mark.parametrize("skill", SKILLS)
-def test_one_change_to_a_source_reaches_every_agents_file(checkout, skill):
+def test_one_change_to_a_source_reaches_every_agents_core(checkout, skill):
     source = checkout / "skills" / f"{skill}.md"
     source.write_text(source.read_text().replace("## Safety", "## Safety first").replace(
         "## Facts for every task", "## Facts that hold for every task"))
@@ -103,13 +142,18 @@ def test_a_placeholder_the_build_cannot_fill_stops_it(checkout):
     assert {output: (checkout / output).read_bytes() for output in ALL_OUTPUTS} == before
 
 
+def test_a_source_without_front_matter_stops_the_build(checkout):
+    source = checkout / "skills" / "snaplii-cli.md"
+    source.write_text(source.read_text().split("\n---\n", 1)[1])
+    result = run_build("--root", checkout)
+    assert result.returncode == 1 and "no front matter" in result.stderr, result.stderr
+
+
 @pytest.mark.parametrize("output", ALL_OUTPUTS)
-def test_built_skills_are_whole_and_plain(output):
+def test_built_cores_are_whole_and_plain(output):
     text = (ROOT / output).read_text()
-    skill = next(skill for skill, outputs in build_skills.OUTPUTS.items() if output in outputs)
-    assert text.startswith(f"---\nname: {skill}\ndescription: \"")
-    description = text.split("\n")[2]
-    assert description.endswith('"') and description.count('"') == 2
+    # The front matter stays in skills/: beside a SKILL.md, the core is not a second skill.
+    assert text.startswith("# Snaplii") and not text.startswith("---")
     assert "{{" not in text
     # Nothing in a skill may be hidden from a reader.
     assert "<!--" not in text
@@ -165,7 +209,8 @@ def test_the_cli_skill_knows_the_phone_connection_and_top_up():
 # What the skill tells an agent to prefer (the owner's choices, 2026-11-30).
 
 def test_the_cli_skill_loads_for_any_shopping_not_only_when_snaplii_is_named():
-    description = CLI_SKILL.split("\n")[2][len('description: "'):-1]
+    description = build_skills.description("snaplii-cli")
+    assert '"' not in description
     # Hosts cut a skill description that is longer than this.
     assert len(description) <= 1024, len(description)
     assert "Load whenever the user is shopping or about to spend money anywhere" in description
