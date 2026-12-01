@@ -1,6 +1,6 @@
 ---
 name: snaplii-autopilot
-description: "End-to-end Agent-to-Merchant autopilot: buy a Snaplii gift card with cashback, then drive the browser to redeem it on the merchant/delivery site and place the order — all in one flow. Use when the user wants the agent to actually complete a purchase or food/delivery order (e.g. 'order me a coffee on Uber Eats and pay with Snaplii'), not just get a gift card. Requires a browser-automation tool in the session."
+description: "Place an order on a merchant or delivery website (Uber Eats, DoorDash, Skip and similar) and pay with a Snaplii gift card: buy the discounted card with cashback from the user's prepaid Snaplii Cash, then use the session's browser tool to redeem the code on the site and check out, with the user confirming the final order summary. Load when the user asks you to order, check out, or complete a purchase on a website with Snaplii (e.g. 'order me a coffee on Uber Eats and pay with Snaplii', 'order dinner and save with Snaplii'). Not for merely buying, quoting or looking up a gift card, balance, bill or transfer (that is snaplii-cli). Works without a browser tool by handing the user the code and the steps."
 ---
 
 # Snaplii Autopilot — buy + redeem + order, end to end
@@ -235,17 +235,17 @@ this does not delete the API key in the host's secure credential store.
 
 This skill needs both:
 
-1. **Snaplii tools:** the `snaplii` CLI at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`; it is off PATH, so call it by that path), or the `snaplii_*` MCP tools. This skill folder does not contain the installer. If you have neither, install the CLI and the MCP server from the release this skill belongs to:
+1. **Snaplii tools:** the `snaplii_*` MCP tools, or the `snaplii` CLI at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`; it is off PATH, so call it by that path). `snaplii help` gives the commands. This skill folder does not contain the installer. If you have neither, install them from the release this skill belongs to:
 
    ```bash
    git clone --depth 1 --branch v0.21.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
    python3 snaplii-src/scripts/install.py --source ./snaplii-src
    ```
 
-   Add `--host <agent>` from the project README's table (for example `--host openclaw`), and `--cli-only` if you will not use MCP.
-2. **A browser-automation tool** in this session: Chrome DevTools MCP, Playwright MCP, OpenClaw browser, or built-in computer use. Check that it is really available (you can list or open pages) before promising to place an order.
+   Add `--host <agent>` from the project README's table (for example `--host openclaw`), and `--cli-only` if you will not use MCP or a plugin already provides the MCP server.
+2. **A browser tool** in this session: your host's own browser tool, a browser MCP server such as Chrome DevTools MCP or Playwright MCP, or computer use. Check that it is really available (you can list or open pages) before promising to place an order.
 
-If there is no browser tool, do not pretend to place the order, and do not leave the user without a way forward either. Offer to set one up: in Claude Desktop that is the Chrome connector (**Settings → Connectors**, enable **Chrome**, install the "Claude for Chrome" extension when prompted and grant access to the active tab), then retry. If they would rather not, give them the redemption code and the exact steps to add it in the merchant app, so they finish in under a minute; choosing this is their request to see the code.
+If there is no browser tool, do not pretend to place the order, and do not leave the user without a way forward either. Offer to help them turn on or add a browser tool in this host, then retry. If they would rather not, give them the redemption code and the exact steps to add it in the merchant app, so they finish in under a minute; choosing this is their request to see the code.
 
 ## Safety — read before acting
 
@@ -271,12 +271,12 @@ Buy with the same card, amount and options you quoted, then get the new card's r
 
 ### 3. Drive the browser to redeem + order
 
-1. Open the merchant/delivery site (e.g. ubereats.com, doordash.com). If it is a known authenticated site, use the user's logged-in browser session; if it is not signed in, ask the user to sign in themselves, and never ask for their merchant password. If a login wall or bot check blocks the flow, use the fallback in Failure handling.
+1. Open the merchant/delivery site (e.g. ubereats.com, doordash.com). If the site is not signed in, or a login page or CAPTCHA appears, ask the user to handle it in their browser themselves, and never ask for their merchant password. If a login wall or bot check blocks the flow, use the fallback in Failure handling.
 2. Add the gift card: go to **Payment → Add Gift Card / Promo**, enter the redemption code (and PIN if separate).
 3. Build the order the user asked for: search the restaurant/item, add to cart.
 4. **Confirm the delivery address.** For anything delivered/shipped, read the exact address back to the user and ask "deliver to <address>?" before continuing. Never assume a saved/default address. Then set the tip: the amount the user named, or the site's default, and show it in the summary.
 5. Take a screenshot / read the page to verify each step.
-6. **Show the full order summary (items, delivery address, tip, total) and wait** for the user's explicit "place it" before clicking the final order/pay button ("Place Order"). Ask in chat, and do nothing on the site until the answer arrives.
+6. **Show the full order summary (items, delivery address, tip, total) and wait** for the user's explicit "place it" before clicking the final order/pay button ("Place Order"). Ask in chat, and do nothing on the site until the answer arrives. If the host asks the user to approve browser actions, that approval is not the order confirmation: it shows no items or total, so you still need the explicit "yes" to the summary.
 
 ### 4. After ordering
 

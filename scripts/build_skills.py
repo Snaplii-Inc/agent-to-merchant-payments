@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Build each agent's SKILL.md from the one source of its skill.
+"""Build every agent's SKILL.md from the one source of its skill.
 
-A skill is written once, in skills/<skill>/core.md. What one agent needs said differently sits in
-skills/<skill>/hosts/<host>.md, as named pieces that fill the core's {{slots}}. This script writes
-the files agents install; they are checked in, and never edited by hand.
+A skill is written once, in skills/<skill>.md, and every agent gets the same file: the standalone
+folder (ClawHub, Muse and any agent that reads SKILL.md) and the Claude Code and Cursor plugins.
+This script writes those files; they are checked in, and never edited by hand.
 
     python3 scripts/build_skills.py            write the SKILL.md files
     python3 scripts/build_skills.py --check    change nothing; exit 1 if a file differs from its source
 
-A host file is a list of pieces, each under a line `=== name ===`. Two more placeholders are filled
-here, in the core or in a piece: {{version}} (the CLI's version) and {{auth}} (the sign-in section
-that snaplii.auth renders, which scripts/sync_muse_auth_docs.py also checks).
+Two placeholders in a source are filled here: {{version}} (the CLI's version) and {{auth}} (the
+sign-in section that snaplii.auth renders, which scripts/sync_muse_auth_docs.py also checks).
 """
 from __future__ import annotations
 
@@ -23,21 +22,24 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "snaplii-cli" / "src"))
 from snaplii import auth  # noqa: E402
 
-# Where each agent installs a skill from: (skill, host) -> the generated file.
+# Where agents install each skill from. Every file of a skill is the same text.
 OUTPUTS = {
-    ("snaplii-cli", "standalone"): "clawhub-publish/SKILL.md",
-    ("snaplii-cli", "claude-code"): "claude-plugin/skills/snaplii-cli/SKILL.md",
-    ("snaplii-cli", "cursor"): "cursor-plugin/skills/snaplii-cli/SKILL.md",
-    ("snaplii-autopilot", "standalone"): "clawhub-autopilot/SKILL.md",
-    ("snaplii-autopilot", "claude-code"): "claude-plugin/skills/snaplii-autopilot/SKILL.md",
-    ("snaplii-autopilot", "cursor"): "cursor-plugin/skills/snaplii-autopilot/SKILL.md",
+    "snaplii-cli": (
+        "clawhub-publish/SKILL.md",
+        "claude-plugin/skills/snaplii-cli/SKILL.md",
+        "cursor-plugin/skills/snaplii-cli/SKILL.md",
+    ),
+    "snaplii-autopilot": (
+        "clawhub-autopilot/SKILL.md",
+        "claude-plugin/skills/snaplii-autopilot/SKILL.md",
+        "cursor-plugin/skills/snaplii-autopilot/SKILL.md",
+    ),
 }
-PIECE_HEADING = re.compile(r"^=== ([a-z_]+) ===$")
 PLACEHOLDER = re.compile(r"\{\{([a-z_]+)\}\}")
 
 
 class SkillSourceError(ValueError):
-    """A core or host file that cannot be built: a missing, unknown or misplaced piece."""
+    """A source that cannot be built: a placeholder this script has no value for."""
 
 
 def cli_version(root: Path = ROOT) -> str:
@@ -45,46 +47,13 @@ def cli_version(root: Path = ROOT) -> str:
     return re.search(r'^version = "([^"]+)"$', text, re.M).group(1)
 
 
-def host_pieces(text: str, source: str) -> dict:
-    """The named pieces of a host file. A piece keeps its inner blank lines and loses the outer ones;
-    one that starts with a space keeps it, to continue the sentence it is placed in."""
-    pieces, name, lines = {}, None, []
-
-    def close():
-        if name is not None:
-            pieces[name] = "\n".join(lines).strip("\n").rstrip()
-
-    for line in text.splitlines():
-        heading = PIECE_HEADING.match(line)
-        if heading:
-            close()
-            name, lines = heading.group(1), []
-            if name in pieces:
-                raise SkillSourceError(f"{source}: the piece '{name}' is given twice")
-        elif name is None:
-            if line.strip():
-                raise SkillSourceError(f"{source}: text before the first '=== name ===' line")
-        else:
-            lines.append(line)
-    close()
-    return pieces
-
-
-def compose(core: str, pieces: dict, *, version: str, source: str) -> str:
-    """The core with this host's pieces in its slots, then the version and the sign-in section."""
-    slots = set(PLACEHOLDER.findall(core)) - {"version", "auth"}
-    if slots != set(pieces):
-        missing, unknown = sorted(slots - set(pieces)), sorted(set(pieces) - slots)
-        raise SkillSourceError(f"{source}: pieces missing {missing}, pieces the core has no slot for {unknown}")
-    description = pieces.get("description", "")
-    if '"' in description or "\n" in description:
-        raise SkillSourceError(f"{source}: the description is one line without double quotes")
-    text = PLACEHOLDER.sub(lambda found: pieces.get(found.group(1), found.group(0)), core)
-    text = text.replace("{{version}}", version).replace("{{auth}}", auth.render_auth_skill_block().rstrip())
-    left = PLACEHOLDER.findall(text)
-    if left:
-        raise SkillSourceError(f"{source}: no value for {sorted(set(left))}")
-    # An empty piece leaves its line empty: no trailing spaces, and one blank line between blocks.
+def compose(source_text: str, *, version: str, source: str) -> str:
+    """The skill as agents get it: the source with the version and the sign-in section filled in."""
+    values = {"version": version, "auth": auth.render_auth_skill_block().rstrip()}
+    unknown = sorted(set(PLACEHOLDER.findall(source_text)) - set(values))
+    if unknown:
+        raise SkillSourceError(f"{source}: no value for {unknown}; this script fills only {sorted(values)}")
+    text = PLACEHOLDER.sub(lambda found: values[found.group(1)], source_text)
     text = re.sub(r"[ \t]+$", "", text, flags=re.M)
     return re.sub(r"\n{3,}", "\n\n", text).rstrip("\n") + "\n"
 
@@ -92,13 +61,11 @@ def compose(core: str, pieces: dict, *, version: str, source: str) -> str:
 def build(root: Path = ROOT) -> dict:
     """Every generated file's text, by its path relative to the repository root."""
     version, built = cli_version(root), {}
-    for (skill, host), output in OUTPUTS.items():
-        folder = root / "skills" / skill
-        host_file = folder / "hosts" / f"{host}.md"
-        source = str(host_file.relative_to(root))
-        core = (folder / "core.md").read_text(encoding="utf-8")
-        built[output] = compose(core, host_pieces(host_file.read_text(encoding="utf-8"), source),
-                                version=version, source=source)
+    for skill, outputs in OUTPUTS.items():
+        source = f"skills/{skill}.md"
+        text = compose((root / source).read_text(encoding="utf-8"), version=version, source=source)
+        for output in outputs:
+            built[output] = text
     return built
 
 

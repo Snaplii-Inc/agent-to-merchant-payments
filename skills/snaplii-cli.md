@@ -1,6 +1,6 @@
 ---
 name: snaplii-cli
-description: "{{description}}"
+description: "Agent-to-Merchant (A2M) payments with Snaplii: buy discounted gift cards accepted at over 500,000 locations with vouchers and 5%–10% cashback on eligible gift card purchases, check the Snaplii Cash balance, top up Snaplii Cash, pay bills (Canada) and send money to a phone number, through the snaplii CLI or the snaplii_* MCP tools, spending only the user's prepaid Snaplii Cash (gift cards within the daily limit they set). Load whenever the user mentions Snaplii or Snaplii Cash, wants to buy, quote or manage gift cards, wants a discount, deal, coupon or cashback on a purchase or to save money while shopping, asks about their wallet or balance, or wants to top up, pay a bill or send money. Not for payment-integration coding (Stripe, Shopify, PayPal SDKs), crypto wallets, or placing an order on a website (that is snaplii-autopilot)."
 ---
 
 # Snaplii AI Agent Cashback Payment
@@ -23,7 +23,7 @@ This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no 
 
 **Two ways to connect.** With an API key, which the user creates in the Snaplii app: it serves card codes, bill pay, transfers and the MCP tools. Or with the phone connection, which the user approves from a texted link and which needs no API key: it is the only way to top up Snaplii Cash from the chat, with a pay link that Snaplii texts and only the user pays on. Gift cards bought over the phone connection count toward that agent's own daily limit, set by Snaplii. The phone connection exists in the CLI only.
 
-{{connect}}
+{{auth}}
 
 ## How to do a task
 
@@ -59,9 +59,13 @@ This skill carries no step-by-step procedure. The tools explain themselves: read
 
   ```bash
   git clone --depth 1 --branch v{{version}} https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
-  python3 snaplii-src/scripts/install.py --source ./snaplii-src{{install_flags}}
+  python3 snaplii-src/scripts/install.py --source ./snaplii-src
   ```
 
-  {{install_note}} Do not run `pip install` yourself: installs vary by system. To update, see `snaplii help update`.
+  Add `--host <agent>` from the project README's table (for example `--host openclaw`), and `--cli-only` if you will not use MCP or a plugin already provides the MCP server. If the installer's report lists an `install_skill` step and you already have this skill, skip it. Do not run `pip install` yourself: installs vary by system. When testing a candidate, keep the bundle's CLI and skill together and use the bundle's own installer. To update, see `snaplii help update`.
 
-{{host_notes}}
+## Runtime
+
+- Use the Snaplii MCP tools when the session has them, and the CLI otherwise; the Auth section above says which one each host signs in with.
+- The phone connection and top-ups exist in the CLI only, and so does `snaplii help`.
+- In CLI mode, run the commands with your shell tool; do not just print them.

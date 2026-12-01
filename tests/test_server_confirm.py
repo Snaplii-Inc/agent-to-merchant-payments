@@ -210,7 +210,7 @@ def _limit_surfaces(monkeypatch):
         "cli guide": guide.render_guide(),  # the one screen every agent reads first
     }
     for relative in ("README.md", "snaplii-cli/README.md", "claude-desktop/PROJECT_INSTRUCTIONS.md",
-                     "clawhub-plugin/README.md", "skills/snaplii-cli/core.md", "skills/snaplii-autopilot/core.md",
+                     "clawhub-plugin/README.md", "skills/snaplii-cli.md", "skills/snaplii-autopilot.md",
                      "clawhub-publish/SKILL.md", "clawhub-autopilot/SKILL.md",
                      "claude-plugin/skills/snaplii-cli/SKILL.md", "claude-plugin/skills/snaplii-autopilot/SKILL.md",
                      "cursor-plugin/skills/snaplii-cli/SKILL.md", "cursor-plugin/skills/snaplii-autopilot/SKILL.md",
@@ -238,7 +238,7 @@ def test_autopilot_keeps_its_final_order_gate():
     assert "Place Order" in skill and 'explicit "yes"' in skill
     assert "CONFIRM (final order)" in server._AUTOPILOT_WORKFLOW
     # Every agent's autopilot skill is built from the one source (tests/test_skill_sources.py).
-    source = (ROOT / "skills/snaplii-autopilot/core.md").read_text()
+    source = (ROOT / "skills/snaplii-autopilot.md").read_text()
     assert "Place Order" in source and "Confirm & buy" not in source
 
 

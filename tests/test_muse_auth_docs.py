@@ -11,10 +11,15 @@ from snaplii import auth
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "sync_muse_auth_docs.py"
-# The standalone skills carry the generated section; scripts/build_skills.py puts it there.
+# Every agent gets the same skill file, generated section included; scripts/build_skills.py
+# puts it there.
 SKILLS = (
     "clawhub-publish/SKILL.md",
+    "claude-plugin/skills/snaplii-cli/SKILL.md",
+    "cursor-plugin/skills/snaplii-cli/SKILL.md",
     "clawhub-autopilot/SKILL.md",
+    "claude-plugin/skills/snaplii-autopilot/SKILL.md",
+    "cursor-plugin/skills/snaplii-autopilot/SKILL.md",
 )
 
 
@@ -92,7 +97,7 @@ def test_all_distributed_skills_have_the_current_auth_gate():
         _, section, rest = split_auth(content)
         assert section.strip() == auth.render_auth_skill_block().strip()
         # Sign-in comes before the first section that names a command to run.
-        first_step = "## How to do a task" if "clawhub-publish" in relative else "## Requirements"
+        first_step = "## Requirements" if "autopilot" in relative else "## How to do a task"
         assert rest.startswith(first_step)
         assert "`snaplii" not in content.split("\n## Auth\n", 1)[0]
         assert "401 / 403" not in content
