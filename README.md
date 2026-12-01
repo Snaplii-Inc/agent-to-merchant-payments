@@ -354,8 +354,8 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | `snaplii transfer status --order-no NO [--wait] [--timeout S]` | Get a transfer's state; polling defaults to a 120-second timeout |
 | `snaplii transfer list [--status S]` | List transfers, newest first |
 | `snaplii agent connect` / `connection` / `disconnect` / `balance` / `catalog` / `buy` / `order` / `top-up` / `top-up-status` / `top-up-cancel` | The phone connection, side by side with `init`: Snaplii texts the user a sign-in link, and the agent can then ask the user to top up Snaplii Cash (by a texted pay link) and buy gift cards under its own daily limit. Its token is kept like the session. CLI only, with no MCP tools; see the skill's Step 8 |
-| `snaplii update` | Check for and install a CLI update |
-| `snaplii help` | Show top-level help; use `snaplii <command> --help` for command flags |
+| `snaplii update [--check]` | Check for and install a CLI update. With `--check` it only reports whether a newer version is out and how to update this install |
+| `snaplii help [TASK]` | One screen with the tasks and the commands of each (`snaplii` with no command prints the same); with a task (`snaplii help top-up`), that task's commands in order and its rules. Use `snaplii <command> --help` for command flags |
 
 In Instinct, only `help`, `update`, `--version`, and `config` run; every other command answers `auth_state=mcp_required` and points to the `snaplii_connect` MCP tool.
 
@@ -555,19 +555,19 @@ The local server also offers one MCP prompt, `snaplii_autopilot`, which carries 
 agent-to-merchant-payments/
 ├── snaplii-cli/        # Python CLI (PyPI: snaplii-cli); also the library the MCP server uses
 ├── mcp-server/         # MCP server (PyPI: snaplii-mcp), 26 tools + the snaplii_autopilot prompt
-├── skills/             # Source text of the two skills (snaplii-cli.md, snaplii-autopilot.md)
-├── clawhub-publish/    # snaplii-cli skill as a SKILL.md folder (ClawHub: snaplii-a2m-payment)
-├── clawhub-autopilot/  # snaplii-autopilot skill as a SKILL.md folder (ClawHub: snaplii-autopilot)
+├── skills/             # The core of each skill, written once (snaplii-cli.md, snaplii-autopilot.md)
+├── clawhub-publish/    # snaplii-cli skill folder: a short SKILL.md and the core beside it (ClawHub: snaplii-a2m-payment)
+├── clawhub-autopilot/  # snaplii-autopilot skill folder, laid out the same way (ClawHub: snaplii-autopilot)
 ├── clawhub-plugin/     # ClawHub MCP bundle plugin (snaplii-a2m-mcp)
-├── cursor-plugin/      # Cursor Marketplace plugin: MCP server + Cursor versions of both skills (.cursor-plugin/ lists it)
-├── claude-plugin/      # Claude Code plugin: MCP server + Claude versions of both skills (.claude-plugin/ lists it)
+├── cursor-plugin/      # Cursor Marketplace plugin: MCP server + both skills, each a SKILL.md with Cursor's lines and the core (.cursor-plugin/ lists it)
+├── claude-plugin/      # Claude Code plugin: MCP server + both skills, each a SKILL.md with Claude Code's lines and the core (.claude-plugin/ lists it)
 ├── copilot-connector/  # Copilot Studio / Power Platform connector: definition, properties, script.csx, readme
 ├── claude-desktop/     # Older project instructions for Claude Desktop; the MCP server's own instructions take precedence
-├── scripts/            # The installer (install.py), Claude Desktop setup, skill Auth-block sync, candidate bundles
+├── scripts/            # The installer (install.py), Claude Desktop setup, the skill build (build_skills.py), candidate bundles
 └── tests/              # pytest suite for the CLI, the MCP server, and the skill documents
 ```
 
-The `skills/*.md` files and the `clawhub-*/SKILL.md` folders are kept byte-identical; `scripts/sync_muse_auth_docs.py --check` verifies that their Auth sections match the code.
+Each skill is written once, in `skills/<skill>.md`: the core. Every agent's skill folder (`clawhub-*/`, and the skill folders under `claude-plugin/` and `cursor-plugin/`) has a short `SKILL.md`, written by hand, which tells the agent to read the core and adds only what is particular to that agent. An agent installs its folder alone, so `python3 scripts/build_skills.py` puts the core beside each `SKILL.md` as `<skill>.md`, the same text in every folder. Edit the core in `skills/`, never those copies; `python3 scripts/build_skills.py --check` fails when a copy differs from its source, and the tests run it. A skill says when Snaplii fits; how to do each task is in the CLI's own guide, `snaplii help` (`snaplii-cli/src/snaplii/guide.py`), and in the MCP tools' descriptions. `scripts/sync_muse_auth_docs.py --check` verifies that the skills' Auth sections match the code.
 
 ---
 

@@ -69,6 +69,7 @@ def transfer_group():
 
     A new transfer stays cancellable until auto_finish_at (~5 minutes), then
     the gateway sends it automatically. 'finish' sends it immediately.
+    The API key's scope must include P2P or ALL. More: snaplii help send
     """
 
 
@@ -84,7 +85,16 @@ def transfer_group():
                    "per request.")
 @click.pass_context
 def create_cmd(ctx, to_phone, amount, remark, idempotency_key):
-    """Create a transfer (cancellable ~5 min, then sends automatically)."""
+    """Create a transfer (cancellable ~5 min, then sends automatically).
+
+    The result gives the amount, the masked recipient (`to_phone_masked`) and
+    the time until which it can be cancelled (`auto_finish_at`): tell the user
+    all three. A `cross_currency_notice` in the result means the recipient is
+    in another country and receives another amount and currency: show it to
+    the user, who keeps or cancels the transfer. A `status` of CREATING means
+    the outcome is not known yet: run this again with the same
+    --idempotency-key, never a new one.
+    """
     client: GatewayClient = ctx.obj["client"]
     resp = client.transfer_create(to_phone=to_phone, amount=amount, remark=remark,
                                   idempotency_key=idempotency_key)
@@ -140,7 +150,13 @@ def finish_cmd(ctx, order_no):
               help="Max seconds to poll with --wait")
 @click.pass_context
 def status_cmd(ctx, order_no, wait, timeout):
-    """Get one transfer; --wait polls until it reaches a terminal state."""
+    """Get one transfer; --wait polls until it reaches a terminal state.
+
+    --timeout is shorter than the undo window: right after `transfer create`,
+    use about 330 to wait until the transfer has sent itself. An answer with
+    `wait_timed_out: true` is not an error; run the same command again.
+    FAILED carries the reason in `fail_message`.
+    """
     client: GatewayClient = ctx.obj["client"]
     resp = client.transfer_get(order_no)
     if wait:

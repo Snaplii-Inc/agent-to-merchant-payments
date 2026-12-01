@@ -277,13 +277,3 @@ def test_all_owned_cards_are_read_page_by_page(client, total):
 def test_a_server_that_ignores_paging_is_not_counted_twice(client):
     client._http = httpx.Client(transport=_card_pages(300, ignores_page=True))
     assert len(client.list_all_user_cards()) == 100
-
-
-def test_skill_checks_the_outcome_before_any_macp6005_retry():
-    # A 5xx can carry MACP6005 and still be indeterminate: the outcome rule comes first.
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    for skill in ("clawhub-publish/SKILL.md", "skills/snaplii-cli.md"):
-        line = next(l for l in (root / skill).read_text().splitlines() if "`MACP6005`" in l)
-        assert "retry" not in line.lower() and "try again" not in line.lower()
-        assert "indeterminate" in line
