@@ -18,7 +18,6 @@ def flat(text):
 
 
 @pytest.mark.parametrize("relative", [
-    "skills/snaplii-autopilot.md",
     "clawhub-autopilot/SKILL.md",
     "claude-plugin/skills/snaplii-autopilot/SKILL.md",
     "cursor-plugin/skills/snaplii-autopilot/SKILL.md",

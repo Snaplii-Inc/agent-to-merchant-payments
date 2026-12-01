@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Sync the generated Auth section, or check source/staged skill distributions.
+"""Check the generated Auth section of the standalone skills, or sync it in a staged tree.
 
---root checks a staged tree using the same four relative distribution paths.
+In this repository scripts/build_skills.py writes those two files, Auth section included, from
+skills/<skill>/; run that, not this, after changing snaplii.auth. This script stays the check that
+the section a skill carries is the one the code renders.
+
+--root checks a staged tree using the same two relative distribution paths.
 --skill checks an actual standalone downloaded/extracted SKILL.md (repeatable).
 --require-secure-entry additionally requires a literal native-tool call schema.
 No host tools, credentials, configuration, or network access are used.
@@ -18,9 +22,7 @@ sys.path.insert(0, str(ROOT / "snaplii-cli" / "src"))
 from snaplii import auth  # noqa: E402
 
 TARGETS = (
-    "skills/snaplii-cli.md",
     "clawhub-publish/SKILL.md",
-    "skills/snaplii-autopilot.md",
     "clawhub-autopilot/SKILL.md",
 )
 # The generated block is the skill's "## Auth" section: from that heading to the

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import server
+from snaplii import guide
 from snaplii.cards import APIKEY_CARD_HTML
 from snaplii.commands import billpay, purchase
 
@@ -127,6 +128,8 @@ def _surfaces():
         "giftcard_detail tool": tools["snaplii_giftcard_detail"],
         "cli purchase help": purchase.purchase_cmd.help,
         "cli billpay pay help": billpay.pay_cmd.help,
+        # What `snaplii help` prints: the skills send the agent there for every procedure.
+        "cli guide": guide.render_guide(),
         "cli skill": (ROOT / "clawhub-publish/SKILL.md").read_text(),
         "autopilot skill": (ROOT / "clawhub-autopilot/SKILL.md").read_text(),
         "README": (ROOT / "README.md").read_text(),
@@ -145,6 +148,7 @@ def test_agent_text_carries_no_confirmation_directives():
 FACTS = {
     "server instructions": ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"),
     "cli skill": ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"),
+    "cli guide": ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"),
     "autopilot skill": ("prepaid", "daily limit"),
     "README": ("prepaid", "daily limit", "revoc", "cannot be undone", "5 minutes"),
     "claude desktop": ("prepaid", "daily limit", "cannot be undone"),
@@ -203,9 +207,10 @@ def _limit_surfaces(monkeypatch):
         "instinct connect": asyncio.run(server._instinct_connect({"eid": "a" * 32}))["message"],
         "connect card": APIKEY_CARD_HTML,
         "cli billpay pay help": billpay.pay_cmd.help,
+        "cli guide": guide.render_guide(),
     }
     for relative in ("README.md", "snaplii-cli/README.md", "claude-desktop/PROJECT_INSTRUCTIONS.md",
-                     "clawhub-plugin/README.md", "skills/snaplii-cli.md", "skills/snaplii-autopilot.md",
+                     "clawhub-plugin/README.md", "skills/snaplii-cli/core.md", "skills/snaplii-autopilot/core.md",
                      "clawhub-publish/SKILL.md", "clawhub-autopilot/SKILL.md",
                      "claude-plugin/skills/snaplii-cli/SKILL.md", "claude-plugin/skills/snaplii-autopilot/SKILL.md",
                      "cursor-plugin/skills/snaplii-cli/SKILL.md", "cursor-plugin/skills/snaplii-autopilot/SKILL.md",
@@ -232,10 +237,9 @@ def test_autopilot_keeps_its_final_order_gate():
     skill = (ROOT / "clawhub-autopilot/SKILL.md").read_text()
     assert "Place Order" in skill and 'explicit "yes"' in skill
     assert "CONFIRM (final order)" in server._AUTOPILOT_WORKFLOW
-    for relative in ("skills/snaplii-autopilot.md", "clawhub-autopilot/SKILL.md"):
-        assert "Confirm & buy" not in (ROOT / relative).read_text()
-    assert (ROOT / "skills/snaplii-autopilot.md").read_bytes() == (ROOT / "clawhub-autopilot/SKILL.md").read_bytes()
-    assert (ROOT / "skills/snaplii-cli.md").read_bytes() == (ROOT / "clawhub-publish/SKILL.md").read_bytes()
+    # Every agent's autopilot skill is built from the one source (tests/test_skill_sources.py).
+    source = (ROOT / "skills/snaplii-autopilot/core.md").read_text()
+    assert "Place Order" in source and "Confirm & buy" not in source
 
 
 def test_an_ambiguous_purchase_is_checked_before_buying_again():
@@ -243,10 +247,12 @@ def test_an_ambiguous_purchase_is_checked_before_buying_again():
     # recover from a lost or 5xx purchase points it at the owned cards first.
     surfaces = _surfaces()
     for name, needle in (("purchase tool", "check snaplii_giftcard_list for the new card before calling this again"),
-                         ("cli skill", "run `snaplii giftcard list` (every page) and look for the new card before buying again"),
+                         ("cli guide", "Run `snaplii giftcard list` (every page) and look for the new card before buying again"),
                          ("plugin README", "check `snaplii_giftcard_list` for the new card before buying again")):
-        assert needle in surfaces[name], name
-    assert "Ask the user to wait a moment and try again" not in surfaces["cli skill"]
+        assert needle in " ".join(surfaces[name].split()), name
+    assert "Ask the user to wait a moment and try again" not in surfaces["cli guide"]
+    # The skill itself says only that an unknown outcome is settled before paying again.
+    assert "A payment whose outcome is unknown may have gone through" in surfaces["cli skill"]
 
 
 # ── read tools: paging and response shapes ───────────────────────────────────
