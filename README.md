@@ -63,7 +63,7 @@ snaplii agent balance
 snaplii agent catalog
 ```
 
-If the gateway returns `unknown-agent` or `phone-not-allowlisted`, that combination is not enabled for phone onboarding. An existing customer can use the [API-key flow](#quick-start). Phone and API-key sessions have separate credentials.
+If the gateway refuses the connection, the CLI prints its `code` and message. An existing customer can also use the [API-key flow](#quick-start). Phone and API-key sessions have separate credentials.
 
 **2. Buy a gift card.** Run `snaplii agent catalog BRAND_ID` for the chosen brand. Set `ITEM_ID` to its exact `item_id` and `PRICE` to an amount allowed for that card. Check `can_buy` and the available daily limit. Use the brand and amount the customer authorized. In merchant autopilot, show the quote and wait for approval before buying the card.
 
