@@ -128,8 +128,8 @@ def _surfaces():
         "giftcard_detail tool": tools["snaplii_giftcard_detail"],
         "cli purchase help": purchase.purchase_cmd.help,
         "cli billpay pay help": billpay.pay_cmd.help,
-        # What `snaplii help` prints: the skills send the agent there for every procedure.
-        "cli guide": guide.render_guide(),
+        # What `snaplii help` and `snaplii help TASK` print: the skills send the agent there.
+        "cli guide": "\n".join([guide.render_guide(), *map(guide.render_task, guide.TASKS)]),
         "cli skill": (ROOT / "clawhub-publish/SKILL.md").read_text(),
         "autopilot skill": (ROOT / "clawhub-autopilot/SKILL.md").read_text(),
         "README": (ROOT / "README.md").read_text(),
@@ -207,7 +207,7 @@ def _limit_surfaces(monkeypatch):
         "instinct connect": asyncio.run(server._instinct_connect({"eid": "a" * 32}))["message"],
         "connect card": APIKEY_CARD_HTML,
         "cli billpay pay help": billpay.pay_cmd.help,
-        "cli guide": guide.render_guide(),
+        "cli guide": guide.render_guide(),  # the one screen every agent reads first
     }
     for relative in ("README.md", "snaplii-cli/README.md", "claude-desktop/PROJECT_INSTRUCTIONS.md",
                      "clawhub-plugin/README.md", "skills/snaplii-cli/core.md", "skills/snaplii-autopilot/core.md",
@@ -247,7 +247,7 @@ def test_an_ambiguous_purchase_is_checked_before_buying_again():
     # recover from a lost or 5xx purchase points it at the owned cards first.
     surfaces = _surfaces()
     for name, needle in (("purchase tool", "check snaplii_giftcard_list for the new card before calling this again"),
-                         ("cli guide", "Run `snaplii giftcard list` (every page) and look for the new card before buying again"),
+                         ("cli guide", "Look for the new card in `snaplii giftcard list` (every page) before buying again"),
                          ("plugin README", "check `snaplii_giftcard_list` for the new card before buying again")):
         assert needle in " ".join(surfaces[name].split()), name
     assert "Ask the user to wait a moment and try again" not in surfaces["cli guide"]

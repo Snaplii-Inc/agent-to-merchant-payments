@@ -151,7 +151,8 @@ def test_the_cli_skill_core_runs_no_commands_but_its_own_install():
 @pytest.mark.parametrize("output", CLI_OUTPUTS)
 def test_the_cli_skill_sends_the_agent_to_a_task_the_guide_has(output):
     text = (ROOT / output).read_text()
-    assert "`snaplii help` prints the guide to every task" in text
+    assert "`snaplii help` lists the tasks and the commands of each" in text
+    assert "`snaplii help TASK` gives one task's commands in order" in text
     assert "do not work from memory" in text
     assert "`next_step`, `retry_hint` or `next_action`" in text
     named = set()

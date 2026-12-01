@@ -29,7 +29,7 @@ This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no 
 
 This skill carries no step-by-step procedure. The tools explain themselves: read them when you start a task, and do not work from memory.
 
-- **CLI:** `snaplii help` prints the guide to every task, with its commands in order and the rules that go with them. `snaplii help TASK` prints one task. `snaplii <command> --help` lists a command's options.
+- **CLI:** `snaplii help` lists the tasks and the commands of each, on one screen. `snaplii help TASK` gives one task's commands in order and the rules that matter for it. `snaplii <command> --help` lists a command's options.
 - **MCP:** the Snaplii server's instructions and each `snaplii_*` tool's description give the same flows and rules.
 - **Every result** says what comes next, in `next_step`, `retry_hint` or `next_action`. Follow it before anything you remember.
 

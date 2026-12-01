@@ -1,6 +1,9 @@
 """`snaplii help` is where an agent learns how to do each task: the skills only say when Snaplii
-fits and send the agent here. So the guide must name every command the CLI has, and carry the
-rules the skills used to carry."""
+fits and send the agent here.
+
+So the guide names every command the CLI has, and it stays short: one screen for `snaplii help`,
+and for `snaplii help TASK` the commands in order with the few rules a mistake would make costly.
+What a command's result already says (`retry_hint`, `next_step`) is not repeated in it."""
 import json
 
 import click
@@ -11,6 +14,12 @@ from snaplii import cli, guide
 from snaplii.commands import billpay, browse, giftcard, quote, transfer
 
 import test_server_confirm as wording
+
+# The most lines `snaplii help` and one task may print. A rule that does not fit belongs in the
+# command's own result or its --help, not in a longer guide.
+OVERVIEW_LINES = 30
+TASK_LINES = 20
+LINE_WIDTH = 110
 
 
 def flat(text):
@@ -30,32 +39,99 @@ def command_paths(command, prefix=()):
     return {" ".join(prefix)}
 
 
-GUIDE = flat(guide.render_guide())
+OVERVIEW = guide.render_guide()
+ALL_TASKS = flat("\n".join(guide.render_task(task) for task in guide.TASKS))
+# `snaplii help` is this guide, and `--version` is an option: neither is a step of a task.
+COMMANDS = sorted(command_paths(cli.main) - {"help"})
 
 
-@pytest.mark.parametrize("path", sorted(command_paths(cli.main)))
-def test_the_guide_names_every_command_the_cli_has(path):
-    # A command that exists but is not in `snaplii help` is one an agent cannot find.
-    assert f"snaplii {path}" in GUIDE, path
+@pytest.mark.parametrize("path", COMMANDS)
+def test_a_task_gives_every_command_the_cli_has(path):
+    # A command that exists but is in no task is one an agent cannot find.
+    assert f"snaplii {path}" in ALL_TASKS, path
 
 
-def test_help_prints_the_whole_guide_and_the_command_list(monkeypatch, tmp_path):
+@pytest.mark.parametrize("path", COMMANDS)
+def test_the_overview_leads_to_every_command(path):
+    # The one screen lists each command under a task, and that task's page gives it in full.
+    listed = [task for task in guide.TASKS if path in task.commands]
+    assert listed, path
+    assert all(f"snaplii {path}" in flat(task.text) for task in listed), path
+
+
+def test_no_task_lists_a_command_the_cli_does_not_have():
+    assert {command for task in guide.TASKS for command in task.commands} <= set(COMMANDS)
+
+
+@pytest.mark.parametrize("commands, shown", [
+    (("billpay payees", "billpay detail", "billpay pay"), "billpay: payees, detail, pay"),
+    (("quote", "purchase", "agent buy", "agent order"), "quote; purchase; agent: buy, order"),
+    (("init", "config show", "config clear"), "init; config: show, clear"),
+    (("browse tags", "browse brand", "smart cashback", "agent catalog"),
+     "browse: tags, brand; smart cashback; agent catalog"),
+    (("update",), "update"),
+])
+def test_commands_of_one_group_are_named_once_by_the_group(commands, shown):
+    assert guide.commands_in_short(commands) == shown
+
+
+def test_help_is_one_screen(monkeypatch, tmp_path):
     result = run_help(monkeypatch=monkeypatch, tmp_path=tmp_path)
-    assert result.exit_code == 0
+    assert result.exit_code == 0 and result.output == OVERVIEW
+    lines = OVERVIEW.splitlines()
+    assert len(lines) <= OVERVIEW_LINES, len(lines)
+    assert max(map(len, lines)) <= LINE_WIDTH
     for task in guide.TASKS:
-        assert f"(snaplii help {task.name})" in result.output, task.name
-    assert "snaplii agent connect" in result.output and "snaplii agent top-up" in result.output
-    # The command list `snaplii help` always printed still closes it.
-    assert "Commands:" in result.output and "transfer" in result.output.split("Commands:")[-1]
+        assert any(line.startswith(f"  {task.name} ") and task.title in line for line in lines), task.name
+    assert "agent: connect, connection, disconnect" in OVERVIEW
+    assert "agent: top-up, top-up-status, top-up-cancel" in OVERVIEW
+    assert "snaplii help TASK shows a task's steps" in OVERVIEW
+
+
+def run_bare(*options, monkeypatch, tmp_path):
+    monkeypatch.setenv("SNAPLII_CONFIG_PATH", str(tmp_path / "config.json"))
+    monkeypatch.delenv("SNAPLII_BASE_URL", raising=False)
+    return CliRunner().invoke(cli.main, list(options), standalone_mode=False)
+
+
+def test_snaplii_with_no_command_is_snaplii_help(monkeypatch, tmp_path):
+    bare = run_bare(monkeypatch=monkeypatch, tmp_path=tmp_path)
+    asked = run_help(monkeypatch=monkeypatch, tmp_path=tmp_path)
+    assert bare.exit_code == 0 and bare.exception is None
+    assert bare.output == asked.output == OVERVIEW
+    # A gateway option alone changes nothing about that.
+    with_gateway = run_bare("--base-url", "https://aipayment.snaplii.com", monkeypatch=monkeypatch, tmp_path=tmp_path)
+    assert with_gateway.exit_code == 0 and with_gateway.output == OVERVIEW
+
+
+def test_snaplii_with_no_command_needs_no_session_and_works_in_instinct(monkeypatch, tmp_path):
+    # Like `snaplii help`, it is local: it asks no gateway, and Instinct does not refuse it.
+    monkeypatch.setenv("INSTINCT_AGENT_ID", "synthetic-value")
+    monkeypatch.setattr(cli, "GatewayClient", lambda *args, **kwargs: pytest.fail("no gateway client for help"))
+    bare = run_bare(monkeypatch=monkeypatch, tmp_path=tmp_path)
+    assert bare.exit_code == 0 and bare.output == OVERVIEW
+
+
+def test_an_unknown_command_is_still_an_error(monkeypatch, tmp_path):
+    result = run_bare("nonsense", monkeypatch=monkeypatch, tmp_path=tmp_path)
+    assert isinstance(result.exception, click.UsageError) and "No such command" in result.exception.format_message()
+
+
+@pytest.mark.parametrize("task", guide.TASKS, ids=lambda task: task.name)
+def test_a_task_stays_short(task):
+    lines = guide.render_task(task).splitlines()
+    assert len(lines) <= TASK_LINES, (task.name, len(lines))
+    assert max(map(len, lines)) <= LINE_WIDTH, task.name
 
 
 def test_help_with_a_task_prints_that_task_only(monkeypatch, tmp_path):
     result = run_help("top-up", monkeypatch=monkeypatch, tmp_path=tmp_path)
     assert result.exit_code == 0
+    assert result.output == guide.render_task(guide.task_named("top-up"))
     text = flat(result.output)
     for needle in ("snaplii agent top-up AMOUNT", "snaplii agent top-up-status TOP_UP_ID",
-                   "snaplii agent top-up-cancel TOP_UP_ID", "CREDITED", "only the user pays",
-                   "snaplii agent order ORDER_ID --continue"):
+                   "snaplii agent top-up-cancel TOP_UP_ID", "CREDITED", "Only the user pays",
+                   "snaplii agent order ORDER_ID --continue", "snaplii help connect"):
         assert needle in text, needle
     assert "billpay" not in text and "transfer create" not in text
 
@@ -89,33 +165,20 @@ def task_text(name):
 
 def test_connect_by_phone_says_what_to_tell_the_user():
     text = task_text("connect")
-    for needle in ("--no-wait", "--resume", "`texted_to`", "`match_code`", "The text does not contain the code",
-                   "`phone-not-allowlisted`", "`unknown-agent`", "`can_buy`", "never printed",
-                   "There are no MCP tools for them"):
+    for needle in ("--no-wait", "--resume", "`texted_to`", "`match_code`", "No API key is needed",
+                   "phone-not-allowlisted", "there are no MCP tools"):
         assert needle in text, needle
 
 
-def test_buying_carries_the_item_id_and_retry_rules():
+def test_buying_keeps_the_rules_that_cost_money():
     text = task_text("buy")
     assert "{cardBrandId}-{cardTemplateId}" in text and "verbatim" in text
-    assert "a well-formed ID of another card buys that card" in text
-    for needle in ("`invalid_item_id`", "`amount_out_of_range`", "`MCAP2107`", "at any HTTP status",
-                   "nothing was charged", "Never resend the same values", "Rethink the parameters",
-                   "refused again, stop and tell the user which brand and amount could not be bought",
-                   "needs no mention", "`item_check_unavailable`",
-                   "Retry the same command once shortly, without changing anything",
-                   "`brand_name`", "If `brand_name` is absent, rely on the brand you browsed",
-                   "`you_pay` above 0", "`5xx` other than `MCAP2107`"):
+    for needle in ("A well-formed ID of another card buys that card", "`brand_name`", "`you_pay` above 0",
+                   "invalid_item_id", "amount_out_of_range", "MCAP2107", "nothing was charged", "retry once",
+                   "If it is refused again, stop and tell the user", "it may have gone through",
+                   "`snaplii giftcard list` (every page) before buying again", "--key KEY",
+                   "NEEDS_TOP_UP", "OVER_LIMIT", "UNKNOWN"):
         assert needle in text, needle
-    # An order whose outcome is unknown is looked up, never bought again.
-    assert ("Run `snaplii giftcard list` (every page) and look for the new card before buying again"
-            in text)
-    assert "This wins over every retry rule" in text
-    macp = next(line for line in guide.task_named("buy").text.splitlines() if "`MACP6005`" in line)
-    assert "outcome" in macp and "retry" not in macp.lower() and "try again" not in macp.lower()
-    for status in ("PAID", "NEEDS_TOP_UP", "OVER_LIMIT", "REFUSED", "UNKNOWN", "EXPIRED"):
-        assert status in text, status
-    assert "`--key KEY`" in text and "does not buy a second time" in text
 
 
 def test_bill_pay_gives_the_order_and_what_cannot_be_undone():
@@ -123,27 +186,25 @@ def test_bill_pay_gives_the_order_and_what_cannot_be_undone():
     order = [text.index(f"snaplii billpay {step}") for step in
              ("payees", "detail", "save", "vouchers", "quote", "pay --pay-code", "result")]
     assert order == sorted(order)
-    for needle in ("`accountRegex`", "`payCode`", "cannot be undone", "`you_pay` above 0",
-                   wording.BILL_NOT_CAPPED, "do not pay again"):
+    for needle in ("`accountRegex`", "PAY_CODE", "cannot be undone", "`you_pay` above 0",
+                   "Do not pay again on a guess"):
         assert needle in text, needle
 
 
 def test_sending_money_keeps_the_undo_window_and_the_same_key():
     text = task_text("send")
     for needle in ("`auto_finish_at`", "`to_phone_masked`", "`cross_currency_notice`", "about 5 minutes",
-                   "only when the user asked to send now", "`--idempotency-key`",
-                   "A new key can send the money twice", "`wait_timed_out: true`", "use about 330",
-                   "`TRANSFER_LIMIT_EXCEEDED`", "`RECIPIENT_NOT_FOUND`", "If they gave none, ask"):
+                   "only when the user asked to send now", "--idempotency-key",
+                   "A new key can send the money twice", "--timeout 330", "never guess one"):
         assert needle in text, needle
 
 
 def test_cards_and_keys_stay_confidential():
     cards = task_text("cards")
-    assert "confidential" in cards and "one card at a time" in cards and "every page" in cards
+    assert "confidential" in cards and "`cardCode`" in cards
     key = task_text("api-key")
-    for needle in ("`has_valid_token`", "`next_action`", "The key never passes through you",
-                   "your shell tool, stdin, an environment variable or a command argument",
-                   "they run it in a terminal of their own", "HTTP 403"):
+    for needle in ("has_valid_token", "next_action", "The key never passes through you",
+                   "to run in a terminal of their own", "403"):
         assert needle in key, needle
 
 
@@ -154,20 +215,16 @@ def test_updating_goes_through_the_installer_where_it_built_the_cli():
 
 
 def test_the_guide_gives_facts_and_no_confirmation_directives():
-    text = guide.render_guide().lower()
+    everything = (OVERVIEW + "\n" + "\n".join(guide.render_task(task) for task in guide.TASKS)).lower()
     for phrase in wording.DIRECTIVES:
-        assert phrase.lower() not in text, phrase
+        assert phrase.lower() not in everything, phrase
     for phrase in wording.BILL_CAPPED:
-        assert phrase not in text, phrase
+        assert phrase not in everything, phrase
+    # The first screen carries the facts an agent judges by.
     for fact in ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes",
-                 wording.BILL_NOT_CAPPED):
-        assert fact in text, fact
-
-
-def test_guide_lines_stay_short_and_carry_no_machine_paths():
-    for line in guide.render_guide().splitlines():
-        assert len(line) <= 112, line
-    assert "/Users/" not in guide.render_guide() and "C:\\" not in guide.render_guide()
+                 wording.BILL_NOT_CAPPED, "next_step, retry_hint or next_action"):
+        assert fact in flat(OVERVIEW.lower()) or fact in flat(OVERVIEW), fact
+    assert "/Users/" not in everything and "c:\\" not in everything
 
 
 @pytest.mark.parametrize("command, needles", [
@@ -193,8 +250,9 @@ def test_command_help_says_what_the_one_line_left_out(command, needles):
 
 def test_the_top_level_help_points_to_the_guide():
     help_text = flat(CliRunner().invoke(cli.main, ["--help"]).output)
-    assert "'snaplii help' prints the guide to every task" in help_text
-    assert "'snaplii help TASK'" in help_text
+    assert "'snaplii help' lists the tasks and the commands of each" in help_text
+    assert "'snaplii' with no command prints the same" in help_text
+    assert "'snaplii help TASK' gives one task's steps" in help_text
 
 
 def test_an_unknown_task_reaches_the_shell_as_one_json_error(monkeypatch, tmp_path, capsys):

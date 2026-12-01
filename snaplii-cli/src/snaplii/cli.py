@@ -30,7 +30,7 @@ _DEFAULT_BASE_URL = "https://aipayment.snaplii.com"
 _LOCAL_COMMANDS = ("config", "help", "update")
 
 
-@click.group()
+@click.group(invoke_without_command=True)
 @click.version_option(_VERSION, prog_name="snaplii")
 @click.option(
     "--base-url",
@@ -46,16 +46,19 @@ def main(ctx, base_url):
     user's prepaid Snaplii Cash. 'snaplii agent' connects by phone instead of
     an API key, to top up Snaplii Cash and buy under the agent's daily limit.
 
-    'snaplii help' prints the guide to every task: connecting, topping up,
-    finding and buying a card, card codes, bills and transfers.
-    'snaplii help TASK' prints one of them.
+    'snaplii help' lists the tasks and the commands of each: connecting,
+    topping up, finding and buying a card, card codes, bills and transfers.
+    'snaplii' with no command prints the same. 'snaplii help TASK' gives one
+    task's steps.
     """
+    # With no command, `snaplii` is `snaplii help`.
+    command = ctx.invoked_subcommand or "help"
     ctx.ensure_object(dict)
     store = ConfigStore()
     store.runtime = "cli"  # a one-shot process cannot keep a memory-only session
     ctx.obj["config_store"] = store
     ctx.obj["base_url"] = base_url
-    if ctx.invoked_subcommand not in _LOCAL_COMMANDS:
+    if command not in _LOCAL_COMMANDS:
         instinct = auth.instinct_environment_status()
         if instinct["detected"]:
             # Checked before reading configuration, so a broken config file
@@ -71,7 +74,7 @@ def main(ctx, base_url):
 
     # Human-terminal notices only: machine consumers need one JSON document on
     # stderr when authentication fails, with no notice or background cache write.
-    if ctx.invoked_subcommand != "update" and sys.stderr.isatty():
+    if command != "update" and sys.stderr.isatty():
         try:
             update = check_for_update(store)
         except ConfigError:
@@ -84,6 +87,8 @@ def main(ctx, base_url):
                 f"[snaplii] Update available: {update['current']} -> {update['latest']}. Run '{how}'.",
                 err=True,
             )
+    if ctx.invoked_subcommand is None:
+        click.echo(guide.render_guide(), nl=False)
 
 
 main.add_command(init_cmd)
@@ -142,23 +147,21 @@ def update_cmd(ctx):
 
 @main.command("help")
 @click.argument("task", required=False)
-@click.pass_context
-def help_cmd(ctx, task):
-    """The guide to every task, or to one: snaplii help [TASK].
+def help_cmd(task):
+    """The tasks and their commands, or one task's steps: snaplii help [TASK].
 
-    Without TASK: what holds for every task, then each task with its commands
-    in order and the rules that go with them, then this CLI's command list.
-    TASK is one of: api-key, connect, top-up, find, buy, cards, balance, bill,
+    Without TASK: one screen with each task, its commands, and what holds for
+    all of them. With TASK: that task's commands in order and its rules.
+    TASK is one of: connect, top-up, api-key, find, buy, cards, balance, bill,
     send, update. A command's name works too, such as transfer or billpay.
     """
     if task is None:
-        click.echo(guide.render_guide())
-        click.echo(ctx.parent.get_help())
+        click.echo(guide.render_guide(), nl=False)
         return
     found = guide.task_named(task)
     if found is None:
         raise click.UsageError(f"No task named '{task}'.\n{guide.task_list()}")
-    click.echo(guide.render_task(found))
+    click.echo(guide.render_task(found), nl=False)
 
 
 def _cli():

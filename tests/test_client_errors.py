@@ -277,12 +277,3 @@ def test_all_owned_cards_are_read_page_by_page(client, total):
 def test_a_server_that_ignores_paging_is_not_counted_twice(client):
     client._http = httpx.Client(transport=_card_pages(300, ignores_page=True))
     assert len(client.list_all_user_cards()) == 100
-
-
-def test_the_guide_checks_the_outcome_before_any_macp6005_retry():
-    # A 5xx can carry MACP6005 and still be indeterminate: the outcome rule comes first.
-    # The skills send the agent to `snaplii help buy` for this, so the guide is where it is said.
-    from snaplii import guide
-    line = next(l for l in guide.task_named("buy").text.splitlines() if "`MACP6005`" in l)
-    assert "retry" not in line.lower() and "try again" not in line.lower()
-    assert "indeterminate" in line
