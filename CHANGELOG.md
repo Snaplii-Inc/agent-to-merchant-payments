@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ---
 
+## [Unreleased]
+
+### Added
+- **The local MCP server has the phone connection.** Eleven `snaplii_agent_*` tools, one for each `snaplii agent` command: `snaplii_agent_connect`, `snaplii_agent_connection`, `snaplii_agent_disconnect`, `snaplii_agent_balance`, `snaplii_agent_catalog`, `snaplii_agent_buy`, `snaplii_agent_order`, `snaplii_agent_order_continue` (the command's `--continue`, as a tool of its own because it can pay and `snaplii_agent_order` only reads), `snaplii_agent_top_up`, `snaplii_agent_top_up_status` and `snaplii_agent_top_up_cancel`. They call the same gateway API and keep the same tokens as the CLI, so a user connected in one is connected in the other. Connecting takes two calls, since a tool call cannot wait for the user as long as a command does: with `phone` the tool texts the user and returns the `match_code` at once; without it, it waits about 30 seconds for the approval. `snaplii_agent_buy` returns its `idempotency_key` in the result, also when the order's answer is lost. Every `next_step` and error names tools, not CLI commands. A test fails when a `snaplii agent` command has no tool.
+- The server's instructions gain a `PHONE CONNECTION` paragraph, in the local server only.
+
+### Changed
+- The CLI's phone-connection logic moved out of the click commands into functions that the MCP server calls too (`snaplii.commands.agent_connection`, `snaplii.commands.agent_orders`). What the CLI prints is the same.
+- `snaplii help connect`, the snaplii-cli skill, the Auth section and the README no longer say the phone connection is CLI only.
+
+### Not changed
+- The remote MCP server has no phone connection: `scripts/export_remote_tools.py` lists the eleven tools as local-only and its output is the same. Instinct hides them, as it hides `snaplii_init`.
+
 ## [0.21.1] — Unreleased
 
 The phone connection of 0.21.0, which was yanked from PyPI, with rewritten docs. The CLI and MCP code are the same as 0.21.0.

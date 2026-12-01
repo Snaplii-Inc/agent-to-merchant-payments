@@ -6,7 +6,12 @@ import uuid
 import click
 
 from snaplii.client import GatewayClient
-from snaplii.commands.agent_connection import CONNECT_HINT, format_money, raise_if_not_signed_in
+from snaplii.commands.agent_connection import (
+    CLI_COMMANDS,
+    connect_hint,
+    format_money,
+    raise_if_not_signed_in,
+)
 from snaplii.config_store import AGENT_TOKEN, ConfigStore
 from snaplii.exceptions import ConnectError, GatewayApiError
 from snaplii.output import print_json
@@ -47,27 +52,101 @@ from snaplii.output import print_json
 # sentence. For the statuses whose sentence names the gateway's own API calls, this words it with
 # this CLI's commands instead, as an agent uses the CLI and never the API; any other is printed as
 # it is.
+#
+# The MCP server's snaplii_agent_* tools do the same through ConnectedAgent below, which words
+# every sentence for whoever asks: this CLI's commands, or the server's tools (`actions`).
 
 # The statuses a command keeps asking the gateway about, because they change within seconds or
 # minutes. Not every status that can still change: an order in NEEDS_TOP_UP waits for a top-up, and
 # a top-up in REVIEW for a person at Snaplii.
-_ORDER_STATUSES_TO_POLL = ("PAYING",)
-_ORDER_POLL_INTERVAL_SECONDS = 2
+ORDER_STATUSES_TO_POLL = ("PAYING",)
+ORDER_POLL_INTERVAL_SECONDS = 2
 _TOP_UP_STATUSES_TO_POLL = ("CREATED", "PAID")
 _TOP_UP_POLL_INTERVAL_SECONDS = 5
+
+
+class ConnectedAgent:
+    """The gateway calls of an agent connected by phone, each one request, with every sentence the
+    agent reads worded in `actions` (CLI_COMMANDS or MCP_TOOLS). Refuses to be made when this
+    configuration holds no long-term token."""
+
+    def __init__(self, client: GatewayClient, store: ConfigStore, actions):
+        self._client, self._store, self._actions = client, store, actions
+        self._agent_token = store.get_agent_secret(AGENT_TOKEN)
+        if not self._agent_token:
+            raise ConnectError("This agent isn't connected by phone yet. " + connect_hint(actions))
+
+    def balance(self) -> dict:
+        """The user's Snaplii Cash and what is left of this agent's daily limit, also as money."""
+        balance = self._ask(self._client.get_agent_balance)
+        for name in ("cash", "daily_limit", "spent_today", "available_today"):
+            cents = balance.get(name + "_cents")
+            if isinstance(cents, int):
+                balance[name] = format_money(cents, balance.get("currency"))
+        return balance
+
+    def catalog(self, brand_id: str | None = None) -> dict:
+        """The brands Snaplii sells, or one brand's cards."""
+        if brand_id:
+            return self._ask(self._client.get_agent_brand, brand_id)
+        return self._ask(self._client.get_agent_catalog)
+
+    def start_order(self, item_id: str, price: str, idempotency_key: str) -> dict:
+        return self._ask(self._client.create_agent_order, item_id, price, idempotency_key)
+
+    def order(self, order_id: str) -> dict:
+        return self._ask(self._client.get_agent_order, order_id)
+
+    def continue_order(self, order_id: str) -> dict:
+        return self._ask(self._client.continue_agent_order, order_id)
+
+    def order_to_show(self, order: dict) -> dict:
+        """The order with its amounts as money and its next_step."""
+        for name in ("amount", "gap"):
+            cents = order.get(name + "_cents")
+            if isinstance(cents, int):
+                order[name] = format_money(cents, order.get("currency"))
+        return _order_with_next_step(order, self._actions)
+
+    def start_top_up(self, amount: str, payment_method: str | None = None) -> dict:
+        return _top_up_with_next_step(
+            self._ask(self._client.start_top_up, amount, payment_method), self._actions)
+
+    def top_up(self, top_up_id: str) -> dict:
+        return self._ask(self._client.get_top_up, top_up_id)
+
+    def cancel_top_up(self, top_up_id: str) -> dict:
+        return self._ask(self._client.cancel_top_up, top_up_id)
+
+    def top_up_to_show(self, top_up: dict) -> dict:
+        """The top-up with its next_step, its amount as money ("CA$50.00") and, once CREDITED, the
+        user's Snaplii Cash, which is one more call to the gateway (GET balance)."""
+        _top_up_with_next_step(top_up, self._actions)
+        if isinstance(top_up.get("amount_cents"), int):
+            top_up["amount"] = format_money(top_up["amount_cents"], top_up.get("currency"))
+        if top_up.get("status") == "CREDITED":
+            balance = self._ask(self._client.get_agent_balance)
+            if isinstance(balance.get("cash_cents"), int):
+                top_up["cash"] = format_money(balance["cash_cents"], balance.get("currency"))
+        return top_up
+
+    def _ask(self, gateway_call, *arguments) -> dict:
+        try:
+            return gateway_call(self._agent_token, *arguments)
+        except GatewayApiError as e:
+            raise_if_not_signed_in(e, self._client, self._store, self._actions)
+            if e.body.get("code") == "reconnect-needed":
+                # The agent's token still signs the agent in, but its access to Snaplii is gone.
+                raise ConnectError(
+                    "This agent's access to Snaplii has ended or was never set up. " + connect_hint(self._actions))
+            raise
 
 
 @click.command("balance")
 @click.pass_context
 def agent_balance_cmd(ctx):
     """Show the user's Snaplii Cash and what is left of this agent's daily limit."""
-    client, agent_token = _client_and_agent_token(ctx)
-    balance = _call_as_connected_agent(lambda: client.get_agent_balance(agent_token))
-    for name in ("cash", "daily_limit", "spent_today", "available_today"):
-        cents = balance.get(name + "_cents")
-        if isinstance(cents, int):
-            balance[name] = format_money(cents, balance.get("currency"))
-    print_json(balance)
+    print_json(_connected_agent(ctx).balance())
 
 
 @click.command("catalog")
@@ -78,11 +157,7 @@ def agent_catalog_cmd(ctx, brand_id):
 
     A card's item_id and price are what 'snaplii agent buy' takes.
     """
-    client, agent_token = _client_and_agent_token(ctx)
-    if brand_id:
-        print_json(_call_as_connected_agent(lambda: client.get_agent_brand(agent_token, brand_id)))
-    else:
-        print_json(_call_as_connected_agent(lambda: client.get_agent_catalog(agent_token)))
+    print_json(_connected_agent(ctx).catalog(brand_id))
 
 
 @click.command("buy")
@@ -101,12 +176,12 @@ def agent_buy_cmd(ctx, item_id, price, key, timeout):
 
     Prints the order and what to do next. Never buys twice for the same --key.
     """
-    client, agent_token = _client_and_agent_token(ctx)
+    agent = _connected_agent(ctx)
     key = key or "cli-" + uuid.uuid4().hex
     # Printed first, so a run that dies before the answer can still be asked about with --key.
     click.echo(f"Ordering with idempotency key {key}", err=True)
-    order = _call_as_connected_agent(lambda: client.create_agent_order(agent_token, item_id, price, key))
-    print_json({"idempotency_key": key, **_settled(client, agent_token, order, timeout)})
+    order = agent.start_order(item_id, price, key)
+    print_json({"idempotency_key": key, **_settled(agent, order, timeout)})
 
 
 @click.command("order")
@@ -121,12 +196,9 @@ def agent_buy_cmd(ctx, item_id, price, key, timeout):
 @click.pass_context
 def agent_order_cmd(ctx, order_id, resume, timeout):
     """Show an order, or continue one that waited for a top-up (--continue)."""
-    client, agent_token = _client_and_agent_token(ctx)
-    if resume:
-        order = _call_as_connected_agent(lambda: client.continue_agent_order(agent_token, order_id))
-    else:
-        order = _call_as_connected_agent(lambda: client.get_agent_order(agent_token, order_id))
-    print_json(_settled(client, agent_token, order, timeout))
+    agent = _connected_agent(ctx)
+    order = agent.continue_order(order_id) if resume else agent.order(order_id)
+    print_json(_settled(agent, order, timeout))
 
 
 @click.command("top-up")
@@ -161,9 +233,8 @@ def agent_top_up_cmd(ctx, amount, payment_method, wait, timeout):
     payment method is refused until that top-up is paid, expires, or is taken back with
     'snaplii agent top-up-cancel ID'.
     """
-    client, agent_token = _client_and_agent_token(ctx)
-    top_up = _top_up_in_cli_terms(
-        _call_as_connected_agent(lambda: client.start_top_up(agent_token, amount, payment_method)))
+    agent = _connected_agent(ctx)
+    top_up = agent.start_top_up(amount, payment_method)
     what_to_do_now = _next_step_and_pay_link(top_up)
     if what_to_do_now:
         click.echo(what_to_do_now, err=True)
@@ -174,8 +245,8 @@ def agent_top_up_cmd(ctx, amount, payment_method, wait, timeout):
         and time.monotonic() + _TOP_UP_POLL_INTERVAL_SECONDS <= deadline
     ):
         time.sleep(_TOP_UP_POLL_INTERVAL_SECONDS)
-        top_up = _call_as_connected_agent(lambda: client.get_top_up(agent_token, top_up["id"]))
-    print_json(_with_amount_and_cash_balance(client, agent_token, top_up))
+        top_up = agent.top_up(top_up["id"])
+    print_json(agent.top_up_to_show(top_up))
 
 
 @click.command("top-up-status")
@@ -186,9 +257,8 @@ def agent_top_up_status_cmd(ctx, top_up_id):
 
     It asks once, so an agent can run it on a schedule. Once CREDITED, it also shows Snaplii Cash.
     """
-    client, agent_token = _client_and_agent_token(ctx)
-    top_up = _call_as_connected_agent(lambda: client.get_top_up(agent_token, top_up_id))
-    print_json(_with_amount_and_cash_balance(client, agent_token, top_up))
+    agent = _connected_agent(ctx)
+    print_json(agent.top_up_to_show(agent.top_up(top_up_id)))
 
 
 @click.command("top-up-cancel")
@@ -200,9 +270,8 @@ def agent_top_up_cancel_cmd(ctx, top_up_id):
     Only an unpaid top-up can be cancelled: a paid one is refused. Tell the user not to use a link
     they already got for it.
     """
-    client, agent_token = _client_and_agent_token(ctx)
-    cancelled_top_up = _call_as_connected_agent(lambda: client.cancel_top_up(agent_token, top_up_id))
-    print_json(_with_amount_and_cash_balance(client, agent_token, cancelled_top_up))
+    agent = _connected_agent(ctx)
+    print_json(agent.top_up_to_show(agent.cancel_top_up(top_up_id)))
 
 
 def _next_step_and_pay_link(top_up: dict) -> str:
@@ -216,38 +285,38 @@ def _next_step_and_pay_link(top_up: dict) -> str:
     return "\n".join(lines)
 
 
-def _order_in_cli_terms(order: dict) -> dict:
-    """The order with a next_step in this CLI's commands where the gateway's names its API calls:
+def _order_with_next_step(order: dict, actions) -> dict:
+    """The order with a next_step in `actions`' terms where the gateway's names its API calls:
     NEEDS_TOP_UP, PAYING, PAID and EXPIRED."""
     order_id, gap_cents = order.get("id"), order.get("gap_cents")
     if isinstance(gap_cents, int) and gap_cents > 0:
         gap = _dollars(gap_cents)
         short = f"Snaplii Cash is short by {gap} {order.get('currency') or ''}".rstrip() + "."
-        top_up = f"'snaplii agent top-up {gap}'"
+        top_up = actions.top_up(gap)
     else:
-        short, top_up = "Snaplii Cash is short.", "'snaplii agent top-up AMOUNT'"
+        short, top_up = "Snaplii Cash is short.", actions.top_up()
     next_step = {
         "NEEDS_TOP_UP": f"{short} Ask for a top-up of at least that much with {top_up} (the user pays on "
         "the link texted to them), or ask the user to add at least that much to their Snaplii Cash. Once "
-        f"it is CREDITED, run 'snaplii agent order {order_id} --continue'. Do not buy this again with "
+        f"it is CREDITED, {actions.run} {actions.order_continue(order_id)}. Do not buy this again with "
         "another order.",
         "PAYING": f"Snaplii is paying this order. Check it again in a few seconds with "
-        f"'snaplii agent order {order_id}'. Do not order again.",
+        f"{actions.order(order_id)}. Do not order again.",
         "PAID": "Paid from Snaplii Cash; the card is in the user's Snaplii wallet, where they open it in the "
         "Snaplii app. Never show the card's code or PIN in the chat.",
         "EXPIRED": "This order waited for a top-up too long and was closed; nothing was charged. To buy it, "
-        "run 'snaplii agent buy' again without --key, so it is a new order.",
+        f"{actions.buy_as_new_order}, so it is a new order.",
     }.get(order.get("status"))
     if not next_step and _names_the_api(order.get("next_step")):
-        next_step = (f"This order is {order.get('status')}. Check it with 'snaplii agent order {order_id}'; "
+        next_step = (f"This order is {order.get('status')}. Check it with {actions.order(order_id)}; "
                      "do not order again.")
     if next_step:
         order["next_step"] = next_step
     return order
 
 
-def _top_up_in_cli_terms(top_up: dict) -> dict:
-    """The top-up with a next_step in this CLI's commands where the gateway's names its API calls:
+def _top_up_with_next_step(top_up: dict, actions) -> dict:
+    """The top-up with a next_step in `actions`' terms where the gateway's names its API calls:
     CREATED, PAID and CREDITED."""
     top_up_id, amount = top_up.get("id"), _money_of(top_up)
     wallet = "Alipay" if top_up.get("payment_method") == "alipay" else "Apple Pay or Google Pay"
@@ -261,19 +330,20 @@ def _top_up_in_cli_terms(top_up: dict) -> dict:
         link = f"Give the user the link in pay_url: they pay {amount} there with {wallet}, which adds it to their Snaplii Cash."
     else:
         link = f"The user already has the link of this top-up of {amount}: it was in the answer that started it."
+    status = actions.top_up_status(top_up_id)
     next_step = {
-        "CREATED": f"{link} Wait for them to pay: check 'snaplii agent top-up-status {top_up_id}' every "
+        "CREATED": f"{link} Wait for them to pay: check {status} every "
         "few seconds until it is CREDITED, FAILED or EXPIRED. Do not start another top-up: to ask for "
         f"another amount or payment method, take this one back first with "
-        f"'snaplii agent top-up-cancel {top_up_id}'.",
+        f"{actions.top_up_cancel(top_up_id)}.",
         "PAID": "The user paid. Snaplii is adding it to Snaplii Cash: check "
-        f"'snaplii agent top-up-status {top_up_id}' again in a few seconds.",
-        "CREDITED": f"{amount} is in the user's Snaplii Cash. Buy with 'snaplii agent buy', or continue the "
-        "order that waited for this top-up with 'snaplii agent order ORDER_ID --continue'.",
+        f"{status} again in a few seconds.",
+        "CREDITED": f"{amount} is in the user's Snaplii Cash. Buy with {actions.buy}, or continue the "
+        f"order that waited for this top-up with {actions.order_continue()}.",
     }.get(top_up.get("status"))
     if not next_step and _names_the_api(top_up.get("next_step")):
         next_step = (f"This top-up is {top_up.get('status')}. Check it with "
-                     f"'snaplii agent top-up-status {top_up_id}' before starting another.")
+                     f"{status} before starting another.")
     if next_step:
         top_up["next_step"] = next_step
     return top_up
@@ -294,49 +364,17 @@ def _money_of(top_up: dict) -> str:
     return format_money(cents, top_up.get("currency")) if isinstance(cents, int) else "the amount asked for"
 
 
-def _with_amount_and_cash_balance(client: GatewayClient, agent_token: str, top_up: dict) -> dict:
-    """The top-up with its amount as money ("CA$50.00") and, once CREDITED, the user's Snaplii Cash,
-    which is one more call to the gateway (GET balance)."""
-    _top_up_in_cli_terms(top_up)
-    if isinstance(top_up.get("amount_cents"), int):
-        top_up["amount"] = format_money(top_up["amount_cents"], top_up.get("currency"))
-    if top_up.get("status") == "CREDITED":
-        balance = _call_as_connected_agent(lambda: client.get_agent_balance(agent_token))
-        if isinstance(balance.get("cash_cents"), int):
-            top_up["cash"] = format_money(balance["cash_cents"], balance.get("currency"))
-    return top_up
+def _connected_agent(ctx) -> ConnectedAgent:
+    return ConnectedAgent(ctx.obj["client"], ctx.obj["config_store"], CLI_COMMANDS)
 
 
-def _client_and_agent_token(ctx) -> tuple[GatewayClient, str]:
-    store: ConfigStore = ctx.obj["config_store"]
-    agent_token = store.get_agent_secret(AGENT_TOKEN)
-    if not agent_token:
-        raise ConnectError("This agent isn't connected by phone yet. " + CONNECT_HINT)
-    return ctx.obj["client"], agent_token
-
-
-def _call_as_connected_agent(request):
-    try:
-        return request()
-    except GatewayApiError as e:
-        raise_if_not_signed_in(e)
-        if e.body.get("code") == "reconnect-needed":
-            # The agent's token still signs the agent in, but its access to Snaplii is gone.
-            raise ConnectError("This agent's access to Snaplii has ended or was never set up. " + CONNECT_HINT)
-        raise
-
-
-def _settled(client: GatewayClient, agent_token: str, order: dict, timeout: int) -> dict:
+def _settled(agent: ConnectedAgent, order: dict, timeout: int) -> dict:
     """The order once Snaplii stopped paying it, or as it is when the timeout passes."""
     deadline = time.monotonic() + timeout
     while (
-        order.get("status") in _ORDER_STATUSES_TO_POLL
-        and time.monotonic() + _ORDER_POLL_INTERVAL_SECONDS <= deadline
+        order.get("status") in ORDER_STATUSES_TO_POLL
+        and time.monotonic() + ORDER_POLL_INTERVAL_SECONDS <= deadline
     ):
-        time.sleep(_ORDER_POLL_INTERVAL_SECONDS)
-        order = _call_as_connected_agent(lambda: client.get_agent_order(agent_token, order["id"]))
-    for name in ("amount", "gap"):
-        cents = order.get(name + "_cents")
-        if isinstance(cents, int):
-            order[name] = format_money(cents, order.get("currency"))
-    return _order_in_cli_terms(order)
+        time.sleep(ORDER_POLL_INTERVAL_SECONDS)
+        order = agent.order(order["id"])
+    return agent.order_to_show(order)

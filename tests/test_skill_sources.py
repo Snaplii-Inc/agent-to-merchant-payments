@@ -224,7 +224,7 @@ def test_the_cli_skill_loads_for_any_shopping_not_only_when_snaplii_is_named():
 def test_the_phone_connection_comes_first_and_the_api_key_second():
     before_auth = CLI_SKILL.split("\n## Auth\n", 1)[0]
     assert "**Connect by phone first.**" in before_auth
-    for reason in ("a card's redemption code, a bill payment or a transfer", "a session that has no CLI",
+    for reason in ("a card's redemption code, a bill payment or a transfer", "a session that has neither of them",
                    "when the phone connection is refused", "when the user asks for a key"):
         assert reason in before_auth, reason
     assert "A session that is already connected, either way, is used as it is" in before_auth

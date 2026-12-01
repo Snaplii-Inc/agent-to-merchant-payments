@@ -10,8 +10,9 @@ Eligible gift card purchases can earn **5%–10% cashback**. The card's face val
 
 This section is the API-key path. When a connection is needed, connect by phone
 first (`snaplii help connect`). Come here when the task needs an API key (a
-card's redemption code, a bill payment or a transfer), when the session has no
-CLI, when the phone connection is refused, or when the user asks for an API key.
+card's redemption code, a bill payment or a transfer), when the session has
+neither the CLI nor the `snaplii_agent_*` MCP tools, when the phone connection
+is refused, or when the user asks for an API key.
 
 From there, a user request to connect (including "install and connect") or to
 perform a Snaplii business task starts the authentication gate below. In confirmed Muse,

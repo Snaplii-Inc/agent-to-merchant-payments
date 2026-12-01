@@ -44,7 +44,7 @@ OPERATIONS = [
     ("transfer list", "transfer_list", {}),
 ]
 
-# CLI-only: the phone connection (`snaplii agent`) has no MCP tools. Each needs that connection's own
+# The phone connection's CLI commands (`snaplii agent`). Each needs that connection's own
 # token, not the API-key session. Its sign-in, `agent connect`, is local setup like `init`.
 PHONE_CONNECTION_OPERATIONS = [
     "agent connection",
@@ -56,6 +56,18 @@ PHONE_CONNECTION_OPERATIONS = [
     "agent top-up 10",
     "agent top-up-status top-up-1",
     "agent top-up-cancel top-up-1",
+]
+# The same in the MCP server: the tool of each of those commands, and of `agent order --continue`.
+PHONE_CONNECTION_TOOLS = [
+    ("snaplii_agent_connection", {}),
+    ("snaplii_agent_balance", {}),
+    ("snaplii_agent_catalog", {}),
+    ("snaplii_agent_buy", {"item_id": "brand-template", "price": "10"}),
+    ("snaplii_agent_order", {"order_id": "order-1"}),
+    ("snaplii_agent_order_continue", {"order_id": "order-1"}),
+    ("snaplii_agent_top_up", {"amount": "10"}),
+    ("snaplii_agent_top_up_status", {"top_up_id": "top-up-1"}),
+    ("snaplii_agent_top_up_cancel", {"top_up_id": "top-up-1"}),
 ]
 
 
@@ -90,10 +102,13 @@ def test_business_auth_matrix_covers_all_registered_entrypoints():
     phone_connection = {" ".join(command.split(" ")[:2]) for command in PHONE_CONNECTION_OPERATIONS}
     assert leaves(cli.main) - local_cli == (
         {command.split(" --", 1)[0] for command, _, _ in OPERATIONS} | phone_connection)
-    local_mcp = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii_submit_api_key"}
+    # snaplii_agent_connect is the phone connection's sign-in, and a disconnect with no connection
+    # has nothing to end: neither is a business operation.
+    local_mcp = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii_submit_api_key",
+                 "snaplii_agent_connect", "snaplii_agent_disconnect"}
     assert {tool.name for tool in asyncio.run(server.list_tools())} - local_mcp == {
         "snaplii_" + name for _, name, _ in OPERATIONS
-    }
+    } | {name for name, _ in PHONE_CONNECTION_TOOLS}
 
 
 @pytest.mark.parametrize("surface", ["cli", "mcp"])
@@ -148,6 +163,26 @@ def test_every_phone_connection_operation_requires_that_connection(
     output = capsys.readouterr()
     assert output.out == ""
     result = json.loads(output.err)
+    assert result["error"] == "Not connected"
+    assert "isn't connected by phone" in result["message"]
+    assert httpx_mock.get_requests() == []
+
+
+@pytest.mark.parametrize("api_key_session", [False, True], ids=["no-session", "api-key-session"])
+@pytest.mark.parametrize("name,arguments", PHONE_CONNECTION_TOOLS, ids=[tool[0] for tool in PHONE_CONNECTION_TOOLS])
+def test_every_phone_connection_tool_requires_that_connection(
+    muse_runtime, monkeypatch, httpx_mock, api_key_session, name, arguments,
+):
+    store = muse_runtime
+    store.runtime = "mcp"
+    monkeypatch.setattr(server, "_store", lambda: store)
+    if api_key_session:
+        # The API-key session is no way in: these tools only use the phone connection's token.
+        store.commit_session("synthetic-token", 3600, agent_id="agent-1",
+                             auth_method="vault", token_origin=auth.DEFAULT_ORIGIN)
+
+    result = json.loads(asyncio.run(server.call_tool(name, arguments))[0].text)
+
     assert result["error"] == "Not connected"
     assert "isn't connected by phone" in result["message"]
     assert httpx_mock.get_requests() == []
