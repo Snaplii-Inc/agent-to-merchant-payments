@@ -63,7 +63,8 @@ TASKS = (
 - Tell the user the link went to `texted_to`, and that they type the code `match_code` to approve.
 - No API key is needed, and a phone with no Snaplii account signs up the same way.
 - These commands are in the CLI only: there are no MCP tools for them.
-- A refusal has a `code`, such as phone-not-allowlisted: tell the user, and offer an API key.
+- A refusal has a `code` and the gateway's `message`. Tell the user what the message says; if
+  they cannot connect by phone, offer an API key.
 - Then: snaplii help top-up, snaplii help buy.
 """,
     ),

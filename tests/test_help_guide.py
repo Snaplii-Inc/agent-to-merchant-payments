@@ -166,8 +166,10 @@ def task_text(name):
 def test_connect_by_phone_says_what_to_tell_the_user():
     text = task_text("connect")
     for needle in ("--no-wait", "--resume", "`texted_to`", "`match_code`", "No API key is needed",
-                   "phone-not-allowlisted", "there are no MCP tools"):
+                   "the gateway's `message`", "there are no MCP tools"):
         assert needle in text, needle
+    # The phone connection is open to every phone number: no refusal is named as the expected one.
+    assert "allowlisted" not in text
 
 
 def test_buying_keeps_the_rules_that_cost_money():
