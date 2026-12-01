@@ -5,7 +5,7 @@ from importlib.metadata import version as pkg_version
 import click
 from packaging.version import Version
 
-from snaplii import auth
+from snaplii import auth, guide
 from snaplii.client import GatewayClient
 from snaplii.commands.agent import agent_group
 from snaplii.commands.balance import balance_cmd
@@ -42,9 +42,13 @@ _LOCAL_COMMANDS = ("config", "help", "update")
 def main(ctx, base_url):
     """Snaplii Agent Gateway CLI.
 
-    Browse gift card brands, purchase cards, pay bills, and preview
-    savings — all from your Snaplii Cash balance. 'snaplii agent' connects
-    by phone instead, to top up Snaplii Cash.
+    Buy gift cards with cashback, pay bills and send money, all from the
+    user's prepaid Snaplii Cash. 'snaplii agent' connects by phone instead of
+    an API key, to top up Snaplii Cash and buy under the agent's daily limit.
+
+    'snaplii help' prints the guide to every task: connecting, topping up,
+    finding and buying a card, card codes, bills and transfers.
+    'snaplii help TASK' prints one of them.
     """
     ctx.ensure_object(dict)
     store = ConfigStore()
@@ -137,10 +141,24 @@ def update_cmd(ctx):
 
 
 @main.command("help")
+@click.argument("task", required=False)
 @click.pass_context
-def help_cmd(ctx):
-    """Show full CLI documentation."""
-    click.echo(ctx.parent.get_help())
+def help_cmd(ctx, task):
+    """The guide to every task, or to one: snaplii help [TASK].
+
+    Without TASK: what holds for every task, then each task with its commands
+    in order and the rules that go with them, then this CLI's command list.
+    TASK is one of: api-key, connect, top-up, find, buy, cards, balance, bill,
+    send, update. A command's name works too, such as transfer or billpay.
+    """
+    if task is None:
+        click.echo(guide.render_guide())
+        click.echo(ctx.parent.get_help())
+        return
+    found = guide.task_named(task)
+    if found is None:
+        raise click.UsageError(f"No task named '{task}'.\n{guide.task_list()}")
+    click.echo(guide.render_task(found))
 
 
 def _cli():

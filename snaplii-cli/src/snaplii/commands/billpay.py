@@ -7,7 +7,13 @@ from snaplii.output import print_json
 @click.group("billpay")
 @click.pass_context
 def billpay_group(ctx):
-    """Bill Pay — pay utility bills, telecoms, and more."""
+    """Bill Pay — pay utility bills, telecoms, and more, from Snaplii Cash.
+
+    In this order: payees → detail → save → vouchers (optional) → quote →
+    pay → result. 'save' returns the payCode that 'vouchers', 'quote' and
+    'pay' take. Once sent, a bill payment cannot be undone.
+    More: snaplii help bill
+    """
     pass
 
 
@@ -32,7 +38,10 @@ def payees_cmd(ctx):
 @click.option("--payee-code", required=True, help="Payee code from 'billpay payees'")
 @click.pass_context
 def detail_cmd(ctx, payee_code):
-    """Get payee details and account validation rules."""
+    """Get payee details and account validation rules.
+
+    Check the account number against `accountRegex` before `billpay save`.
+    """
     client: GatewayClient = ctx.obj["client"]
     resp = client.billpay_payee_detail(payee_code)
     summary = {
@@ -49,7 +58,11 @@ def detail_cmd(ctx, payee_code):
 @click.option("--payee-code", required=True, help="Payee code")
 @click.pass_context
 def history_cmd(ctx, payee_code):
-    """Get previous bill pay info for autofill."""
+    """Get previous bill pay info for autofill.
+
+    The instruction saved earlier for this payee: the payer's name and the
+    account, to reuse in `billpay save`.
+    """
     client: GatewayClient = ctx.obj["client"]
     resp = client.billpay_history(payee_code)
     print_json(resp)
@@ -66,7 +79,11 @@ def history_cmd(ctx, payee_code):
 @click.option("--remark", default=None, help="Memo (optional)")
 @click.pass_context
 def save_cmd(ctx, payee_code, first_name, last_name, amount, account, phone, email, remark):
-    """Save bill pay instruction and get a payCode for checkout."""
+    """Save bill pay instruction and get a payCode for checkout.
+
+    Nothing is paid yet. The `payCode` in the result is what
+    `billpay vouchers`, `billpay quote` and `billpay pay` take.
+    """
     client: GatewayClient = ctx.obj["client"]
     resp = client.billpay_save(
         payee_code=payee_code,
@@ -90,7 +107,10 @@ def save_cmd(ctx, payee_code, first_name, last_name, amount, account, phone, ema
 @click.option("--price", required=True, help="Bill amount")
 @click.pass_context
 def vouchers_cmd(ctx, pay_code, price):
-    """List available vouchers for this bill payment."""
+    """List available vouchers for this bill payment.
+
+    Pass one voucher's ID as --voucher-id to `billpay quote` and `billpay pay`.
+    """
     client: GatewayClient = ctx.obj["client"]
     resp = client.billpay_vouchers(pay_code, price)
     vouchers = resp.get("rec", [])
@@ -111,7 +131,12 @@ def vouchers_cmd(ctx, pay_code, price):
 @click.option("--voucher-id", default=None, help="Specific voucher ID to apply")
 @click.pass_context
 def quote_cmd(ctx, pay_code, price, voucher_id):
-    """Get a price quote before paying the bill."""
+    """Get a price quote before paying the bill. Nothing is charged.
+
+    Shows the voucher, the Snaplii Cash applied and `you_pay`: the amount
+    still uncovered. When `you_pay` is above 0, Snaplii Cash does not cover
+    the bill and `billpay pay` cannot pay it.
+    """
     client: GatewayClient = ctx.obj["client"]
     resp = client.billpay_quote(
         pay_code=pay_code,
@@ -183,7 +208,11 @@ def pay_cmd(ctx, pay_code, price, voucher_id):
 @click.option("--payment-no", required=True, help="paymentNo from 'billpay pay'")
 @click.pass_context
 def result_cmd(ctx, payment_no):
-    """Check bill pay payment result."""
+    """Check bill pay payment result.
+
+    Use the `paymentNo` that `billpay pay` returned. After a payment whose
+    answer was unclear, check here before anything else.
+    """
     client: GatewayClient = ctx.obj["client"]
     resp = client.billpay_pay_result(payment_no)
     pay_sts = resp.get("paySts", "")
