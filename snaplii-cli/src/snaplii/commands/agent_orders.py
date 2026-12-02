@@ -16,6 +16,9 @@ from snaplii.config_store import AGENT_TOKEN, ConfigStore
 from snaplii.exceptions import ConnectError, GatewayApiError
 from snaplii.output import print_json
 
+# How a top-up can be paid, as the gateway names it (payment_method). The MCP tool lists the same.
+PAYMENT_METHODS = ("stripe", "alipay", "stablecoin")
+
 # How an agent connected by phone buys a gift card for its user, under its own daily limit:
 #
 #   1. `snaplii agent balance`: the user's Snaplii Cash and what is left of this agent's daily limit.
@@ -34,7 +37,8 @@ from snaplii.output import print_json
 # the pay link to the phone that approved the agent (texted_to); where it may also show it (local
 # runs, staging) it answers it as pay_url, and this prints it for the agent to give to the user too.
 # The user pays there with Apple Pay or Google Pay; `--payment-method alipay` makes it Alipay's page
-# instead. It returns once the top-up is made, with its id. An agent that asked too often in the
+# instead, and `--payment-method stablecoin` a page that shows where to send USDC or USDT from the
+# user's own wallet, which takes minutes to arrive. It returns once the top-up is made, with its id. An agent that asked too often in the
 # last hour can't ask again yet.
 # `snaplii agent top-up-status ID` then shows where the top-up is:
 #        CREATED    waiting for the user to pay
@@ -206,10 +210,10 @@ def agent_order_cmd(ctx, order_id, resume, timeout):
 @click.option(
     "--payment-method",
     "payment_method",
-    type=click.Choice(["stripe", "alipay"], case_sensitive=False),
+    type=click.Choice(PAYMENT_METHODS, case_sensitive=False),
     default=None,
-    help="How the user pays on the texted link: stripe (the gateway's default: Apple Pay or Google Pay) "
-    "or alipay (Alipay's page)",
+    help="How the user pays on the texted link: stripe (the gateway's default: Apple Pay or Google Pay), "
+    "alipay (Alipay's page) or stablecoin (a USDC or USDT transfer from their own wallet; takes minutes)",
 )
 @click.option(
     "--wait/--no-wait",
@@ -227,6 +231,10 @@ def agent_top_up_cmd(ctx, amount, payment_method, wait, timeout):
     The gateway texts the user the pay link: by default a page to pay on with Apple Pay or Google
     Pay, with --payment-method alipay Alipay's page. Where the gateway may also show it, this prints
     it to give to the user too. The user can pay until the top-up's expires_at.
+
+    With --payment-method stablecoin the page shows an address and an exact amount of USDC or USDT
+    to send from the user's own wallet. The transfer takes minutes to arrive, and one already sent
+    is still added after the top-up expired or was cancelled.
 
     Follow it with 'snaplii agent top-up-status ID'. Asking again for the same amount and payment
     method while the user can still pay gives the same top-up, without a new link. Another amount or
@@ -319,7 +327,11 @@ def _top_up_with_next_step(top_up: dict, actions) -> dict:
     """The top-up with a next_step in `actions`' terms where the gateway's names its API calls:
     CREATED, PAID and CREDITED."""
     top_up_id, amount = top_up.get("id"), _money_of(top_up)
-    wallet = "Alipay" if top_up.get("payment_method") == "alipay" else "Apple Pay or Google Pay"
+    paid_by_transfer = top_up.get("payment_method") == "stablecoin"
+    wallet = {
+        "alipay": "Alipay",
+        "stablecoin": "a transfer of USDC or USDT from their own crypto wallet",
+    }.get(top_up.get("payment_method"), "Apple Pay or Google Pay")
     if top_up.get("texted_to"):
         link = (f"The user got a text at {top_up['texted_to']} with the link to pay {amount} with {wallet}, "
                 "which adds it to their Snaplii Cash")
@@ -330,6 +342,8 @@ def _top_up_with_next_step(top_up: dict, actions) -> dict:
         link = f"Give the user the link in pay_url: they pay {amount} there with {wallet}, which adds it to their Snaplii Cash."
     else:
         link = f"The user already has the link of this top-up of {amount}: it was in the answer that started it."
+    if paid_by_transfer:
+        link += " After they send it, the transfer can take several minutes to arrive, sometimes longer from an exchange."
     status = actions.top_up_status(top_up_id)
     next_step = {
         "CREATED": f"{link} Wait for them to pay: check {status} every "

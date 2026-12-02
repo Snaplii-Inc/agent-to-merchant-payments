@@ -23,7 +23,7 @@ This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no 
 
 **Connect by phone first.** When a connection is needed, use the phone connection: the user approves a link that Snaplii texts them, and needs no API key and no Snaplii account beforehand. With it the agent finds and buys gift cards under its own daily limit, set by Snaplii, reads the balance, and can top up Snaplii Cash from the chat, which no API key can. It exists in the CLI and in the local MCP server, and not in the remote MCP server. Use an API key, which the user creates in the Snaplii app, when the phone connection cannot serve: for a card's redemption code, a bill payment or a transfer; in a session that has neither of them; when the phone connection is refused; or when the user asks for a key. A session that is already connected, either way, is used as it is. The Auth section below is the API-key path.
 
-**Top up with Apple Pay.** A top-up texts the user a pay link, and only the user pays on it. The link takes Apple Pay or Google Pay: offer that. Use Alipay only when the user asks for it.
+**Top up with Apple Pay.** A top-up texts the user a pay link, and only the user pays on it. The link takes Apple Pay or Google Pay: offer that. Use Alipay only when the user asks for it. The same holds for a transfer of USDC or USDT (`stablecoin`), which takes minutes to arrive.
 
 {{auth}}
 

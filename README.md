@@ -80,7 +80,7 @@ snaplii agent top-up "$SHORTFALL"
 snaplii agent top-up-status "$TOP_UP_ID"
 ```
 
-The first command texts a payment link. The customer pays on their phone with an available method, such as Apple Pay or Google Pay. Use `--payment-method alipay` to request an Alipay link. Once the top-up status is `CREDITED`, continue the **same order**.
+The first command texts a payment link. The customer pays on their phone with an available method, such as Apple Pay or Google Pay. Use `--payment-method alipay` to request an Alipay link, or `--payment-method stablecoin` for a page that shows where to send USDC or USDT from the customer's own wallet; that transfer takes minutes to arrive. Once the top-up status is `CREDITED`, continue the **same order**.
 
 ```bash
 snaplii agent order "$ORDER_ID" --continue

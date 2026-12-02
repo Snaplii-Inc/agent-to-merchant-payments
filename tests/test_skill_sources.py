@@ -247,3 +247,9 @@ def test_a_top_up_is_offered_with_apple_pay():
     command = next(line for line in top_up.splitlines() if "snaplii agent top-up AMOUNT" in line)
     assert "Apple Pay" in command and "--payment-method" not in command
     assert "Add --payment-method alipay only when the user asks for Alipay" in top_up
+
+
+def test_a_stablecoin_top_up_is_named_as_a_method_only_for_a_user_who_asks_for_it():
+    assert "The same holds for a transfer of USDC or USDT (`stablecoin`)" in CLI_SKILL
+    top_up = guide.task_named("top-up").text
+    assert "Add --payment-method stablecoin only when the user asks to pay with USDC or USDT" in top_up
