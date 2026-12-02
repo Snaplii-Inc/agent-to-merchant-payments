@@ -359,6 +359,36 @@ def test_top_up_by_alipay_names_the_payment_method_and_prints_the_link_to_give_t
     assert json.loads(result.stdout)["pay_url"] == pay_url
 
 
+def test_top_up_by_stablecoin_names_the_payment_method_and_says_the_transfer_takes_minutes(run, httpx_mock):
+    httpx_mock.add_response(
+        url=f"{API}/top-ups", method="POST", status_code=201,
+        json=top_up("CREATED", payment_method="stablecoin", texted_to="••••0123"),
+    )
+
+    result = run("agent", "top-up", "50", "--payment-method", "Stablecoin")
+
+    [request] = httpx_mock.get_requests()
+    assert json.loads(request.content) == {"amount": "50", "payment_method": "stablecoin"}
+    [next_step] = result.stderr.splitlines()
+    assert "with a transfer of USDC or USDT from their own crypto wallet" in next_step
+    assert "the transfer can take several minutes to arrive" in next_step
+    assert "Apple Pay" not in next_step and "Alipay" not in next_step
+
+
+def test_a_stablecoin_top_up_closed_unpaid_keeps_the_gateways_words_about_a_transfer_already_sent(run, httpx_mock):
+    gateways_words = ("No transfer arrived in time. Ask the user whether they already sent it. If they did, do not "
+                      "start another top-up: the transfer is still added to their Snaplii Cash when it arrives, and "
+                      "this top-up then shows CREDITED.")
+    httpx_mock.add_response(
+        url=f"{API}/top-ups/{TOP_UP_ID}", method="GET",
+        json=top_up("EXPIRED", payment_method="stablecoin", next_step=gateways_words),
+    )
+
+    result = run("agent", "top-up-status", TOP_UP_ID)
+
+    assert json.loads(result.stdout)["next_step"] == gateways_words
+
+
 def test_an_open_top_up_comes_back_without_its_link_and_says_the_user_has_it(run, httpx_mock):
     httpx_mock.add_response(
         url=f"{API}/top-ups", method="POST", status_code=200,

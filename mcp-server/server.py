@@ -32,7 +32,7 @@ from snaplii.config_store import ConfigStore
 from snaplii.exceptions import AmountValidationError, AuthError, ConnectError, ItemIdError, ConfigError, GatewayApiError, GatewayConnectionError, TransferApiError
 from snaplii.commands import agent_connection
 from snaplii.commands.agent_connection import MCP_TOOLS
-from snaplii.commands.agent_orders import ConnectedAgent, ORDER_POLL_INTERVAL_SECONDS, ORDER_STATUSES_TO_POLL
+from snaplii.commands.agent_orders import ConnectedAgent, ORDER_POLL_INTERVAL_SECONDS, ORDER_STATUSES_TO_POLL, PAYMENT_METHODS
 from snaplii.commands.transfer import decorate_transfer
 from snaplii.cards import APIKEY_CARD_HTML, APIKEY_RES_URI, MCP_APP_MIME
 
@@ -967,12 +967,12 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_agent_top_up",
-            description="Phone connection: ask the user to add `amount` dollars to their Snaplii Cash. Snaplii texts the pay link to the phone that approved this agent (texted_to); the user pays there with Apple Pay or Google Pay, or on Alipay's page with payment_method alipay. Where the gateway may also show the link, the result has it as pay_url to give to the user. It returns at once with the top-up's id, status and next_step; follow it with snaplii_agent_top_up_status. Asking again for the same amount and payment method while the user can still pay returns the same top-up, without a new link. Another amount or payment method is refused until that top-up is paid, expires, or is taken back with snaplii_agent_top_up_cancel. An agent that asked too often in the last hour cannot ask again yet.",
+            description="Phone connection: ask the user to add `amount` dollars to their Snaplii Cash. Snaplii texts the pay link to the phone that approved this agent (texted_to); the user pays there with Apple Pay or Google Pay, on Alipay's page with payment_method alipay, or by sending USDC or USDT to the address the page shows with payment_method stablecoin. Where the gateway may also show the link, the result has it as pay_url to give to the user. It returns at once with the top-up's id, status and next_step; follow it with snaplii_agent_top_up_status. Asking again for the same amount and payment method while the user can still pay returns the same top-up, without a new link. Another amount or payment method is refused until that top-up is paid, expires, or is taken back with snaplii_agent_top_up_cancel. An agent that asked too often in the last hour cannot ask again yet.",
             inputSchema={
                 "type": "object",
                 "properties": {
                     "amount": {"type": "string", "description": "Dollars to add, e.g. 50 or 50.25"},
-                    "payment_method": {"type": "string", "enum": ["stripe", "alipay"], "description": "stripe (default: Apple Pay or Google Pay) or alipay. Use alipay only when the user asks for it."},
+                    "payment_method": {"type": "string", "enum": list(PAYMENT_METHODS), "description": "stripe (default: Apple Pay or Google Pay), alipay, or stablecoin (a USDC or USDT transfer from the user's own wallet, which takes minutes to arrive). Use alipay or stablecoin only when the user asks for it."},
                 },
                 "required": ["amount"],
             },

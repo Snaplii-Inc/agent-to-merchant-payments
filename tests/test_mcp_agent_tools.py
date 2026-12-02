@@ -427,6 +427,18 @@ def test_top_up_by_alipay_names_the_payment_method(connected_config, httpx_mock)
     assert "with Alipay" in answer["next_step"]
 
 
+def test_top_up_by_stablecoin_names_the_payment_method_and_says_the_transfer_takes_minutes(
+        connected_config, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/top-ups", method="POST", status_code=201,
+                            json=top_up("CREATED", payment_method="stablecoin", texted_to=TEXTED_TO))
+
+    answer = call("snaplii_agent_top_up", amount="50", payment_method="stablecoin")
+
+    assert json.loads(httpx_mock.get_request().content) == {"amount": "50", "payment_method": "stablecoin"}
+    assert "a transfer of USDC or USDT from their own crypto wallet" in answer["next_step"]
+    assert "the transfer can take several minutes to arrive" in answer["next_step"]
+
+
 @pytest.mark.parametrize("status, expected", [
     ("PAID", f"snaplii_agent_top_up_status with top_up_id {TOP_UP_ID} again"),
     ("REVIEW", f"Check it with snaplii_agent_top_up_status with top_up_id {TOP_UP_ID}"),

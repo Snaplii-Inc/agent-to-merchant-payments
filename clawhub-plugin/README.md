@@ -106,7 +106,7 @@ A second connection that needs no API key: the user approves a link that Snaplii
 | `snaplii_agent_buy` | `item_id`, `price` (required); `idempotency_key` (optional) | Buys a card from Snaplii Cash under the agent's daily limit. Returns the order, its `idempotency_key` and a `next_step`. |
 | `snaplii_agent_order` | `order_id` (required) | An order as it is now. Reads only. |
 | `snaplii_agent_order_continue` | `order_id` (required) | Continues an order that waited for a top-up, once the top-up is `CREDITED`. |
-| `snaplii_agent_top_up` | `amount` (required); `payment_method` (`stripe` or `alipay`) | Texts the user a pay link for Apple Pay or Google Pay, or Alipay on request. |
+| `snaplii_agent_top_up` | `amount` (required); `payment_method` (`stripe`, `alipay` or `stablecoin`) | Texts the user a pay link for Apple Pay or Google Pay, or on request for Alipay or a USDC or USDT transfer. |
 | `snaplii_agent_top_up_status` | `top_up_id` (required) | A top-up as it is now; once `CREDITED`, also the cash balance. |
 | `snaplii_agent_top_up_cancel` | `top_up_id` (required) | Takes back a top-up nobody paid yet. |
 

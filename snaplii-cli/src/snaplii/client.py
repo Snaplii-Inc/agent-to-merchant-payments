@@ -846,7 +846,8 @@ class GatewayClient:
         """Asks the user to add ``amount`` dollars to Snaplii Cash.
 
         ``payment_method`` is ``stripe`` (the gateway's default: its own pay page, Apple Pay or Google
-        Pay) or ``alipay`` (Alipay's page). The gateway texts the link to the user (``texted_to``);
+        Pay), ``alipay`` (Alipay's page) or ``stablecoin`` (a page that shows where to send USDC or
+        USDT from the user's own wallet). The gateway texts the link to the user (``texted_to``);
         where it may also show it, the answer has ``pay_url``, for the agent to give to the user too,
         and always ``next_step``, what the agent does now. Answers the user's open top-up of the same
         amount and payment method, if there is one, instead of a new one.
