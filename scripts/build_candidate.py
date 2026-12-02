@@ -44,16 +44,19 @@ def main(argv=None) -> int:
     copies = {
         "scripts/install_candidate.py": "install.py",
         "scripts/candidate/INSTALL.md": "INSTALL.md",
+        # Each skill is its SKILL.md and, beside it, the core that the SKILL.md leads to.
         "clawhub-publish/SKILL.md": "skills/snaplii-cli/SKILL.md",
+        "clawhub-publish/snaplii-cli.md": "skills/snaplii-cli/snaplii-cli.md",
         "clawhub-autopilot/SKILL.md": "skills/snaplii-autopilot/SKILL.md",
+        "clawhub-autopilot/snaplii-autopilot.md": "skills/snaplii-autopilot/snaplii-autopilot.md",
     }
     for source, target in copies.items():
         destination = output / target
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / source, destination)
     run(sys.executable, ROOT / "scripts/sync_muse_auth_docs.py", "--check",
-        "--skill", output / "skills/snaplii-cli/SKILL.md",
-        "--skill", output / "skills/snaplii-autopilot/SKILL.md")
+        "--skill", output / "skills/snaplii-cli/snaplii-cli.md",
+        "--skill", output / "skills/snaplii-autopilot/snaplii-autopilot.md")
     payload = sorted(path for path in output.rglob("*") if path.is_file())
     manifest = {
         "version": version,

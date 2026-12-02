@@ -87,7 +87,7 @@ def test_handshake_sends_a_complete_initialize_and_initialized(installer, clean_
 @pytest.mark.skipif(not INSTALLED_MCP.exists(), reason="snaplii-mcp is not installed next to the test interpreter")
 def test_real_server_handshake_normal_and_instinct(installer, clean_env, tmp_path):
     env = env_for(installer, clean_env)
-    assert installer.mcp_handshake([str(INSTALLED_MCP)], env, str(tmp_path), []) == 26
+    assert installer.mcp_handshake([str(INSTALLED_MCP)], env, str(tmp_path), []) == 37
     assert installer.mcp_handshake([str(INSTALLED_MCP)], dict(env, INSTINCT_TEST="1"), str(tmp_path), []) == 24
     assert not (tmp_path / "config.json").exists()
 
@@ -116,4 +116,4 @@ def test_verify_mcp_missing_and_real(installer, clean_env, tmp_path):
     assert info.value.code == "mcp_missing"
     if INSTALLED_MCP.exists():
         result = installer.verify_mcp(sys.prefix, env_for(installer, clean_env), str(tmp_path), [])
-        assert result["status"] == "installed" and result["tools"] == 26 and result["version"]
+        assert result["status"] == "installed" and result["tools"] == 37 and result["version"]

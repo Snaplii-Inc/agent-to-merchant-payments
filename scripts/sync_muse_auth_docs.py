@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Sync the generated Auth section, or check source/staged skill distributions.
+"""Check the generated Auth section of the skills, or sync it in a staged tree.
 
---root checks a staged tree using the same four relative distribution paths.
---skill checks an actual standalone downloaded/extracted SKILL.md (repeatable).
+The section is in the core of each skill, the <skill>.md beside every agent's SKILL.md. In this
+repository scripts/build_skills.py writes those files, Auth section included, from
+skills/<skill>.md; run that, not this, after changing snaplii.auth. This script stays the check
+that the section a skill carries is the one the code renders.
+
+--root checks a staged tree using the same six relative distribution paths.
+--skill checks an actual standalone downloaded/extracted core file (repeatable).
 --require-secure-entry additionally requires a literal native-tool call schema.
 No host tools, credentials, configuration, or network access are used.
 """
@@ -18,10 +23,12 @@ sys.path.insert(0, str(ROOT / "snaplii-cli" / "src"))
 from snaplii import auth  # noqa: E402
 
 TARGETS = (
-    "skills/snaplii-cli.md",
-    "clawhub-publish/SKILL.md",
-    "skills/snaplii-autopilot.md",
-    "clawhub-autopilot/SKILL.md",
+    "clawhub-publish/snaplii-cli.md",
+    "claude-plugin/skills/snaplii-cli/snaplii-cli.md",
+    "cursor-plugin/skills/snaplii-cli/snaplii-cli.md",
+    "clawhub-autopilot/snaplii-autopilot.md",
+    "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
+    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
 )
 # The generated block is the skill's "## Auth" section: from that heading to the
 # next level-2 heading. No comment markers, so the whole section stays visible

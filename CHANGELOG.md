@@ -8,6 +8,53 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ## [Unreleased]
 
+### Added
+- **A top-up can be paid with USDC or USDT.** `snaplii agent top-up AMOUNT --payment-method stablecoin` and `snaplii_agent_top_up` with `payment_method` `stablecoin` text the user a page that shows an address and an exact coin amount to send from their own wallet. The transfer takes minutes to arrive, and the top-up's `next_step` says so. The skill and `snaplii help top-up` name it as a method to use only when the user asks for it. It needs a gateway that has stablecoin top-ups turned on; another gateway answers `payment-method-unavailable`.
+- **The local MCP server has the phone connection.** Eleven `snaplii_agent_*` tools, one for each `snaplii agent` command: `snaplii_agent_connect`, `snaplii_agent_connection`, `snaplii_agent_disconnect`, `snaplii_agent_balance`, `snaplii_agent_catalog`, `snaplii_agent_buy`, `snaplii_agent_order`, `snaplii_agent_order_continue` (the command's `--continue`, as a tool of its own because it can pay and `snaplii_agent_order` only reads), `snaplii_agent_top_up`, `snaplii_agent_top_up_status` and `snaplii_agent_top_up_cancel`. They call the same gateway API and keep the same tokens as the CLI, so a user connected in one is connected in the other. Connecting takes two calls, since a tool call cannot wait for the user as long as a command does: with `phone` the tool texts the user and returns the `match_code` at once; without it, it waits about 30 seconds for the approval. `snaplii_agent_buy` returns its `idempotency_key` in the result, also when the order's answer is lost. Every `next_step` and error names tools, not CLI commands. A test fails when a `snaplii agent` command has no tool.
+- The server's instructions gain a `PHONE CONNECTION` paragraph, in the local server only.
+
+### Changed
+- The CLI's phone-connection logic moved out of the click commands into functions that the MCP server calls too (`snaplii.commands.agent_connection`, `snaplii.commands.agent_orders`). What the CLI prints is the same.
+- `snaplii help connect`, the snaplii-cli skill, the Auth section and the README no longer say the phone connection is CLI only.
+
+### Not changed
+- The remote MCP server has no phone connection: `scripts/export_remote_tools.py` lists the eleven tools as local-only and its output is the same. Instinct hides them, as it hides `snaplii_init`.
+
+## [0.21.1] — Unreleased
+
+The phone connection of 0.21.0, which was yanked from PyPI, with rewritten docs. The CLI and MCP code are the same as 0.21.0.
+
+### Added
+- **`snaplii help` is the guide to the CLI, on one screen.** It lists the tasks, the commands of each by their full names, and what holds for all of them: connecting by phone (`snaplii agent connect`), topping up (`snaplii agent top-up`), connecting with an API key, finding and buying a card, owned cards and codes, the balance, bill pay, transfers and updating. `snaplii help TASK`, such as `snaplii help top-up`, gives that task's commands in order and only the rules a mistake would make costly; a command's name works as the task too. `snaplii` with no command prints the same screen as `snaplii help`. What a command's own result says (`next_step`, `retry_hint`, `next_action`) is not repeated. Tests fail when a command the CLI has is in no task, when `snaplii help` passes 30 lines, or a task 20.
+- **`snaplii update --check` checks for a newer version and installs nothing.** It asks PyPI now, whatever the daily check last saw, and prints `status` (`up-to-date`, `update-available`, `check-failed` or `candidate-pinned`) with a `next_step` that fits the install: the installer when the MCP server sits beside the CLI, `git pull` for an editable install, `snaplii update` otherwise. An agent never saw the update notice, which is printed on an interactive terminal only; the snaplii-cli skill and `snaplii help` now tell it to run the check at the start of a session.
+- The help of `browse`, `giftcard`, `quote`, the `billpay` commands, `transfer create` and `transfer status` says what one line left out: where `item_id` comes from, what `you_pay` means, the bill-pay order, the cross-currency notice, the timeout that covers the undo window.
+- **Each skill has one core, and every agent's `SKILL.md` refers to it.** `skills/snaplii-cli.md` and `skills/snaplii-autopilot.md` hold the skills. An agent's `SKILL.md` (in the ClawHub folders and the Claude Code and Cursor plugins) is a few lines: the description, an instruction to read the core beside it, and what is particular to that agent. `scripts/build_skills.py` puts the core beside each `SKILL.md` as `<skill>.md`, because an agent installs its folder alone; `--check` fails when a copy differs from its source, and the tests run it. Candidate bundles carry the core beside each `SKILL.md` too.
+
+### Changed
+- **The snaplii-cli skill loads for any shopping.** Its description and its "When to use Snaplii" section tell the agent to look up a merchant's gift card and what it would earn or save whenever the user shops or is about to pay, whether or not they mention Snaplii, and to say so in one line when no card fits.
+- **The phone connection is the first way to sign in.** The skill, the first screen of `snaplii help` and the Auth section say to connect by phone first, and to use an API key when the task needs one (a card's redemption code, a bill payment, a transfer), when the session has no CLI, when the phone connection is refused, or when the user asks for a key. On a first installation in Muse the agent connects by phone first, and follows the API-key flow when that is refused. `snaplii help` names the phone connection's commands first in the tasks that both connections can do.
+- **A top-up is offered with Apple Pay.** The skill and `snaplii help top-up` name Apple Pay or Google Pay, the default pay link, and Alipay only when the user asks for it.
+- **The skills say when Snaplii fits, and send the agent to the tools for the how.** The step-by-step flows and the command table are replaced by `snaplii help`, and the rule paragraphs by the results of the commands themselves (`retry_hint`, `next_step`); the MCP tools' descriptions and the server's instructions already carried them. The core of each skill is about 70 lines plus the generated Auth section, under 300 lines in all (the standalone snaplii-cli skill was 577).
+- **The Claude Code and Cursor plugins carry the same core as the standalone folders.** Their skills used to be separate rewrites, which had drifted: the phone-connection and top-up step had reached the standalone skill only. What is particular to one agent (where the plugin's API key option is set, which browser tool it has) is in that agent's own `SKILL.md`, a few lines long; the standalone `SKILL.md` adds nothing of its own.
+- `skills/snaplii-cli.md` and `skills/snaplii-autopilot.md` are the sources now, with placeholders for the version and the Auth section; they were hand-kept twins of the `clawhub-*` files.
+- **The README and skills are rewritten.** The README's "Why Snaplii", the phone quick start and the merchant checkout text are new, and the skills explain cashback on the gift card purchase with an example. The Claude and Cursor plugin skills follow the same wording.
+- **Cashback is stated as 5%–10% on eligible gift card purchases.** The texts used to say up to 15%. The change covers the README, the skills, the MCP server instructions, the Claude and Cursor plugin manifests and READMEs, the Claude Desktop project instructions and the Copilot connector readme. The remote server's instructions still leave the figure out.
+- The snaplii-cli skill description names Agent-to-Merchant (A2M) payments, the Snaplii Cash balance check and the phone top-up.
+- The plugins pin `snaplii-mcp` 0.21.1 and the install commands clone `v0.21.1`. The ClawHub plugin is 1.15.2.
+
+## [0.21.0] — 2026-11-28
+
+### Added
+- **`snaplii agent`: the phone connection, side by side with the API key.** `snaplii agent connect --agent NAME --phone NUMBER` signs the agent in by a link Snaplii texts to the user, who approves it on their phone with a code the agent tells them; a phone with no Snaplii account signs up the same way. `--no-wait` returns at once with `texted_to` and `match_code`, and `--resume` goes on waiting. The connection then:
+  - asks the user to top up Snaplii Cash: `agent top-up AMOUNT` texts them a pay link (Apple Pay or Google Pay, or Alipay's page with `--payment-method alipay`), followed with `agent top-up-status` and taken back with `agent top-up-cancel`;
+  - buys gift cards under the agent's own daily limit, set by Snaplii: `agent balance`, `agent catalog [BRAND_ID]`, `agent buy --item-id ID --price P [--key KEY]`, and `agent order ORDER_ID [--continue]` for an order that waited for a top-up;
+  - is shown and ended with `agent connection` and `agent disconnect`.
+
+  The commands are CLI only (no MCP tools, refused in Instinct like every other non-local command), and use none of the API-key session. A refusal from the gateway carries its `code`, such as `phone-not-allowlisted` or `unknown-agent`, with the gateway's own message; a field the gateway refused is named with its reason. Each order and top-up carries a `next_step` worded with these commands. Connecting again keeps the current connection working until the user approves, and the approval replaces it with its daily limit. `agent connection` shows `can_buy`.
+- **The phone connection's token is kept like the session's.** It goes to the system keychain, or to the owner-only config file on Muse or with `SNAPLII_ALLOW_INSECURE`, with a digest in `config.json` so a keychain item left behind is never used. It is never printed and is sent only to the gateway its sign-in started at. A sign-in starts only at production, staging, or a gateway on `localhost` / `127.0.0.1`, and is refused before the user is texted when there is nowhere to keep the token. `config clear` removes it; `init` and a rejected API-key session leave it.
+- **The snaplii-cli skill has Step 8, "Top up Snaplii Cash (phone connection)"**, in both copies: when to use the phone connection (a top-up from the chat, or the user asks to connect by phone), how to connect, top up and buy with it, and what each order status means. While the agent is connected by phone, it buys gift cards with `snaplii agent buy`. The READMEs list the commands.
+- The ClawHub plugin is 1.15.0 and pins `snaplii-mcp` 0.21.0.
+
 ### Changed
 - **Autopilot asks before it buys the gift card.** The card is bought and charged before the merchant order is placed, and the agent picks its amount for the order, so autopilot is the one exception to letting the agent judge confirmations: every autopilot text (the four skill copies and the `snaplii_autopilot` prompt) now waits for the user's explicit "yes" to the quote before `purchase`, and tells the user that the card stays in their Snaplii account if the order is not placed. The user sees the card's brand and amount, and that it stays in the account, before being asked; a corrected retry after a refused card or amount asks again when the quote changed. The standalone and ClawHub autopilot skill and the `snaplii_autopilot` prompt no longer hand over a redemption code unasked: the code goes into the merchant site, and in chat only when the user chose the no-browser fallback or, after a login wall or bot check, said yes to seeing it.
 
@@ -446,6 +493,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 | Version | Date | Highlights |
 |---------|------|------------|
+| 0.21.0 | 2026-11-28 | Phone connection (`snaplii agent`): texted sign-in, Snaplii Cash top-ups, gift cards under the agent's daily limit |
 | 0.19.0 | 2026-10-08 | Instinct support: MCP-only, vault-filled connect page |
 | 0.18.0 | 2026-10-01 | Muse app update notice in `snaplii config show` |
 | 0.17.0 | 2026-09-27 | Muse secure credential store and first-install connection; session caching and recovery |

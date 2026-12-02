@@ -15,10 +15,16 @@ from snaplii.output import print_json
 @click.option("--voucher-id", default=None, help="Specify a voucher ID to apply")
 @click.pass_context
 def quote_cmd(ctx, item_id, price, voucher, cashback, voucher_id):
-    """Get a price quote before purchasing.
+    """Get a price quote before purchasing. Nothing is charged.
 
-    Shows the order total, voucher discount, cashback applied,
-    and the actual amount you'll pay.
+    Shows `brand_name` (the brand the item_id belongs to), `order_amount`,
+    the `voucher` discount, `snaplii_cash_applied`, and `you_pay`: the amount
+    still uncovered after the voucher and the available Snaplii Cash. When
+    `you_pay` is above 0, Snaplii Cash does not cover the order and
+    `snaplii purchase` cannot pay for it. If `brand_name` is not the brand
+    the user asked for, the item_id is another card's: browse the brand again.
+    Pass the same --voucher, --cashback and --voucher-id to `snaplii purchase`.
+    More: snaplii help buy
     """
     client: GatewayClient = ctx.obj["client"]
     # Verify the card and reject amounts outside its denomination range before

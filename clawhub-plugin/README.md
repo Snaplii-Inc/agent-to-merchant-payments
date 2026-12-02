@@ -21,7 +21,7 @@ Spending is **only** from the user's **prepaid Snaplii Cash balance** — no cre
 
 1. **Download the Snaplii App** ([iOS](https://apps.apple.com/app/snaplii/id1596924498) / [Android](https://play.google.com/store/apps/details?id=com.snaplii.app)) — register and load your Snaplii Cash balance.
 2. **Create an API Key** — in the app, go to **More → Payment Methods → AI Payment Management → + New API Key**. Set a name, scope (`PAY_READ` or `PAY_WRITE`), and spending limit. Copy the key — it is shown only once.
-3. **Have `uv` on your PATH.** The plugin starts the server with `uvx snaplii-mcp@0.20.3` (see `.mcp.json`), which fetches that release of the [`snaplii-mcp`](https://pypi.org/project/snaplii-mcp/) package on first run; there is nothing else to install. Each plugin release pins the server version it was tested with. [Install uv](https://docs.astral.sh/uv/getting-started/installation/).
+3. **Have `uv` on your PATH.** The plugin starts the server with `uvx snaplii-mcp@0.21.1` (see `.mcp.json`), which fetches that release of the [`snaplii-mcp`](https://pypi.org/project/snaplii-mcp/) package on first run; there is nothing else to install. Each plugin release pins the server version it was tested with. [Install uv](https://docs.astral.sh/uv/getting-started/installation/).
 
    **Not using this plugin?** Install the skill, CLI and MCP server from a release as the [project README](https://github.com/Snaplii-Inc/agent-to-merchant-payments#for-ai-agents-start-here) describes; its installer prints the exact registration for your client.
 
@@ -91,6 +91,24 @@ Send Snaplii Cash to another Snaplii user's phone number. Requires an API key wh
 | `snaplii_transfer_list` | `status`, `page`, `page_size` (optional) | List transfers, newest first. |
 
 Transfer errors carry a meaningful `message` plus `code` / `retryable` / `details` (e.g. `RECIPIENT_NOT_FOUND`, `INSUFFICIENT_BALANCE`, `TRANSFER_LIMIT_EXCEEDED`, `TRANSFER_SCOPE_DENIED`) — surface the real message to the user.
+
+### Phone connection
+
+A second connection that needs no API key: the user approves a link that Snaplii texts them. One tool for each `snaplii agent` command of the CLI, sharing its connection. With it the agent buys gift cards under its own daily limit and asks the user to top up Snaplii Cash from the chat. A card's redemption code, bill payments and transfers need the API-key tools above.
+
+| Tool | Parameters | Description |
+|------|-----------|-------------|
+| `snaplii_agent_connect` | `agent` (required); `phone`, `region` (optional) | With `phone`: texts the user a sign-in link and returns `match_code` to tell them. Without `phone`: waits about 30 seconds for their approval. |
+| `snaplii_agent_connection` | — | This agent's name and daily limit. |
+| `snaplii_agent_disconnect` | — | Ends the phone connection and removes its token. |
+| `snaplii_agent_balance` | — | Snaplii Cash, and the agent's daily limit: spent and available today. |
+| `snaplii_agent_catalog` | `brand_id` (optional) | The brands Snaplii sells, or one brand's cards with `item_id` and price. |
+| `snaplii_agent_buy` | `item_id`, `price` (required); `idempotency_key` (optional) | Buys a card from Snaplii Cash under the agent's daily limit. Returns the order, its `idempotency_key` and a `next_step`. |
+| `snaplii_agent_order` | `order_id` (required) | An order as it is now. Reads only. |
+| `snaplii_agent_order_continue` | `order_id` (required) | Continues an order that waited for a top-up, once the top-up is `CREDITED`. |
+| `snaplii_agent_top_up` | `amount` (required); `payment_method` (`stripe`, `alipay` or `stablecoin`) | Texts the user a pay link for Apple Pay or Google Pay, or on request for Alipay or a USDC or USDT transfer. |
+| `snaplii_agent_top_up_status` | `top_up_id` (required) | A top-up as it is now; once `CREDITED`, also the cash balance. |
+| `snaplii_agent_top_up_cancel` | `top_up_id` (required) | Takes back a top-up nobody paid yet. |
 
 ### API Keys
 

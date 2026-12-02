@@ -45,6 +45,13 @@ REQUIRED_KEY_SCOPE = {**dict.fromkeys(GIFT_CARD_TOOLS, "ACQUIRY"), **dict.fromke
 # Connecting and local-only views; the remote client connects through OAuth instead.
 LOCAL_ONLY = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii_submit_api_key",
               "snaplii_dashboard"}
+# The phone connection (one tool for each `snaplii agent` command) is in the local server only: a
+# remote client's connection is an OAuth grant made from an API key. Its paragraph of instructions
+# is not in server._SERVER_INSTRUCTIONS, so nothing of it is exported.
+LOCAL_ONLY |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_agent_disconnect",
+               "snaplii_agent_balance", "snaplii_agent_catalog", "snaplii_agent_buy", "snaplii_agent_order",
+               "snaplii_agent_order_continue", "snaplii_agent_top_up", "snaplii_agent_top_up_status",
+               "snaplii_agent_top_up_cancel"}
 
 _POLL_LIMIT = "stop after two minutes without a final status and tell the user to check again later"
 
@@ -92,7 +99,7 @@ DESCRIPTION_EDITS = {
 DROPPED_PARAGRAPHS = ("UPDATES:", "CONNECT:", "WHEN THE USER MENTIONS SPENDING")
 INSTRUCTION_EDITS = [
     ("Snaplii lets you browse and buy gift cards accepted at over 500,000 locations and pay bills — saving the user "
-     "money with vouchers + up to 15% cashback, all from their prepaid Snaplii Cash balance.",
+     "money with vouchers + 5%–10% cashback on eligible gift card purchases, all from their prepaid Snaplii Cash balance.",
      "Snaplii lets the user check their prepaid Snaplii Cash balance, browse the gift cards available in their "
      "region (Canada or the US) with the cashback Snaplii gives on each brand, and buy gift cards paid from Snaplii "
      "Cash. Bill payments and transfers are available only when their tools are listed."),
