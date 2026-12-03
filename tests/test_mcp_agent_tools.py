@@ -492,3 +492,10 @@ def test_the_api_key_sign_in_tools_say_they_are_deprecated(name):
         "Deprecated API-key sign-in: use it only for bill pay, a transfer or a card's redemption code, or when "
         "the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available.")
 
+
+def test_a_top_up_names_every_payment_method_with_the_default_first():
+    method = tools()["snaplii_agent_top_up"].inputSchema["properties"]["payment_method"]["description"]
+    assert method.startswith("stripe (the default: Apple Pay or Google Pay), alipay (Alipay), or stablecoin")
+    assert "name the default first, then the others" in method and "only when" not in method
+    assert ("(Apple Pay or Google Pay by default, Alipay, or USDC/USDT; asked how they can pay, name the default "
+            "first, then the others)") in server._PHONE_CONNECTION_INSTRUCTIONS

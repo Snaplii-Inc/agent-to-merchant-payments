@@ -284,15 +284,19 @@ def test_the_phone_connection_comes_first_and_the_api_key_is_deprecated():
         assert guide.task_named(name).commands[0] == first, name
 
 
-def test_a_top_up_is_offered_with_apple_pay():
-    assert "**Top up with Apple Pay.**" in CLI_SKILL and "Use Alipay only when the user asks for it" in CLI_SKILL
+def test_a_top_up_names_every_payment_method_with_the_default_first():
+    # Users did not hear of the other methods (2026-12-03): the skill and the guide name them all.
+    paying = CLI_SKILL.split("**Paying for a top-up.**", 1)[1].split("\n\n", 1)[0]
+    assert "you have not read the payment methods in this session, look them up first" in paying
+    assert ("Apple Pay or Google Pay (the default), Alipay, and a transfer of USDC or USDT (`stablecoin`), "
+            "which takes minutes to arrive") in paying
+    assert "| To know how they can pay for a top-up | `snaplii help top-up` |" in CLI_SKILL
     top_up = guide.task_named("top-up").text
+    flat = " ".join(top_up.split())
+    assert ("Pay with: Apple Pay or Google Pay (the default), Alipay (--payment-method alipay), or USDC/USDT "
+            "(--payment-method stablecoin; takes minutes)") in flat
+    assert "Asked how they can pay: name the default first, then the others." in flat
     command = next(line for line in top_up.splitlines() if "snaplii agent top-up AMOUNT" in line)
     assert "Apple Pay" in command and "--payment-method" not in command
-    assert "Add --payment-method alipay only when the user asks for Alipay" in top_up
-
-
-def test_a_stablecoin_top_up_is_named_as_a_method_only_for_a_user_who_asks_for_it():
-    assert "The same holds for a transfer of USDC or USDT (`stablecoin`)" in CLI_SKILL
-    top_up = guide.task_named("top-up").text
-    assert "Add --payment-method stablecoin only when the user asks to pay with USDC or USDT" in top_up
+    for text in (CLI_SKILL, top_up):
+        assert "only when the user asks" not in text and "Alipay only" not in text
