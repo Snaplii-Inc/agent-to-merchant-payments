@@ -15,7 +15,10 @@ from snaplii.output import print_json
 @click.option("--voucher-id", default=None, help="Specific voucher ID; pass the same value you quoted with")
 @click.pass_context
 def purchase_cmd(ctx, item_id, price, voucher, cashback, voucher_id):
-    """Create an order and pay for a gift card.
+    """API-key purchase (deprecated); use `snaplii agent buy`.
+
+    API-key sign-in is deprecated: use it only for bill pay, transfers or a card's code,
+    or when the user asks for a key.
 
     Always pays with SNAPLII_CREDIT, which draws from the prepaid Snaplii Cash
     balance; there is no method to choose. The charge happens as soon as the

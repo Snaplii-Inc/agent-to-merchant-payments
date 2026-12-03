@@ -265,3 +265,38 @@ def test_an_unknown_task_reaches_the_shell_as_one_json_error(monkeypatch, tmp_pa
     assert stopped.value.code == 1
     error = json.loads(capsys.readouterr().err)
     assert error["error"] == "Usage error" and "top-up" in error["message"]
+
+
+# The API key is deprecated (2026-12-03): each command that has a phone-connection replacement says
+# so in its help and names it; the commands only a key can run say they need one.
+@pytest.mark.parametrize("words, replacement", [
+    (["init"], "snaplii agent connect"),
+    (["balance"], "snaplii agent balance"),
+    (["quote"], "snaplii agent buy"),
+    (["purchase"], "snaplii agent buy"),
+    (["browse"], "snaplii agent catalog"),
+    (["browse", "tags"], "snaplii agent catalog"),
+    (["browse", "brand"], "snaplii agent catalog BRAND_ID"),
+    (["smart", "cashback"], "snaplii agent catalog BRAND_ID"),
+])
+def test_a_deprecated_api_key_command_says_so_and_names_its_replacement(words, replacement):
+    result = CliRunner().invoke(cli.main, [*words, "--help"])
+    assert result.exit_code == 0, result.output
+    text = " ".join(result.output.split())
+    assert "deprecated" in text.lower() and f"`{replacement}`" in text, text
+
+
+@pytest.mark.parametrize("words", [["billpay"], ["transfer"], ["giftcard"], ["smart", "dashboard"]])
+def test_a_command_only_a_key_can_run_says_it_needs_one(words):
+    result = CliRunner().invoke(cli.main, [*words, "--help"])
+    assert result.exit_code == 0, result.output
+    assert "Needs an API key" in result.output or "must include P2P" in result.output
+
+
+def test_the_cli_lists_the_deprecated_commands_as_deprecated():
+    result = CliRunner().invoke(cli.main, ["--help"])
+    listed = {line.split()[0]: line for line in result.output.splitlines() if line.startswith("  ") and line.split()}
+    for name in ("init", "balance", "quote", "purchase", "browse"):
+        assert "(deprecated)" in listed[name], listed[name]
+    for name in ("agent", "billpay", "transfer", "giftcard"):
+        assert "deprecated" not in listed[name], listed[name]

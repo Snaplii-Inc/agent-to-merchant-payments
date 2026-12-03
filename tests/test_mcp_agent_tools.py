@@ -473,3 +473,22 @@ def test_top_up_cancel_takes_back_an_unpaid_top_up(connected_config, httpx_mock)
     assert answer["status"] == "CANCELLED"
     assert answer["next_step"] == "This top-up was cancelled before anybody paid."
     assert httpx_mock.get_request().method == "DELETE"
+
+
+# The API key is deprecated (2026-12-03): the local server says so where only it is read.
+DEPRECATED_KEY = ("API-key sign-in is deprecated: connect with snaplii_agent_connect first, and use snaplii_connect "
+                  "only for bill pay, a transfer or a card's redemption code, or when the user asks for a key.")
+
+
+def test_the_server_instructions_call_the_api_key_deprecated():
+    assert DEPRECATED_KEY in server._PHONE_CONNECTION_INSTRUCTIONS
+    # The general instructions are also the remote server's, which has no phone connection.
+    assert "deprecated" not in server._SERVER_INSTRUCTIONS
+
+
+@pytest.mark.parametrize("name", ["snaplii_connect", "snaplii_init"])
+def test_the_api_key_sign_in_tools_say_they_are_deprecated(name):
+    assert tools()[name].description.startswith(
+        "Deprecated API-key sign-in: use it only for bill pay, a transfer or a card's redemption code, or when "
+        "the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available.")
+

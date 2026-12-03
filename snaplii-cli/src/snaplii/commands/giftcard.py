@@ -10,7 +10,10 @@ def giftcard_group(ctx):
     """The gift cards the user owns: the list, and one card's redemption code.
 
     'list' shows no codes. 'detail' returns a card's code and PIN, which are
-    confidential. More: snaplii help cards
+    confidential. Needs an API key: the phone connection has no card list.
+    API-key sign-in is deprecated: use it only for bill pay, transfers or a card's code,
+    or when the user asks for a key.
+    More: snaplii help cards
     """
     pass
 

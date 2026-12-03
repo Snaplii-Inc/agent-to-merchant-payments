@@ -31,8 +31,8 @@ and money sent to a phone number.
 ALWAYS = """\
 Always
   - Every result is JSON. Do what its next_step, retry_hint or next_action says.
-  - To sign in, connect by phone first: snaplii help connect. An API key is for card codes,
-    bills and transfers, or when the phone connection is refused.
+  - To sign in, connect by phone: snaplii help connect. API-key sign-in is deprecated: use it
+    only for bill pay, transfers or a card's code, or when the user asks for a key.
   - A purchase charges at once. A bill payment cannot be undone. A transfer can be cancelled
     for about 5 minutes, then it sends itself.
   - An API key is scoped and revocable. Its daily limit covers gift cards only; bill payments
@@ -91,7 +91,7 @@ TASKS = (
     ),
     Task(
         name="api-key",
-        title="Connect with an API key",
+        title="API key (deprecated)",
         commands=("init", "config show", "config set", "config doctor", "config clear"),
         other_names=("apikey", "key", "init", "login", "auth", "config", "logout", "doctor"),
         text="""\
@@ -101,8 +101,9 @@ TASKS = (
   snaplii config doctor                diagnostics, without logging in
   snaplii config clear                 log out on this machine
 
-- Connect by phone first: snaplii help connect. A key is for cards, bill and send, for a
-  session with no phone connection, or when the user asks for one.
+- Deprecated: connect by phone (snaplii help connect). Use a key only for bill pay, transfers
+  or a card's code, or when the user asks for one. A key already set up is no reason to use
+  it for anything else.
 - With a key, has_valid_token must be true. When it is false, do what next_action says,
   then check again.
 - The user makes a key in the Snaplii app: More → Payment Methods → AI Payment Management →
@@ -121,7 +122,7 @@ TASKS = (
         text="""\
 With the phone connection
   snaplii agent catalog [BRAND_ID]                              brands, or a brand's cards with item_id
-With an API key
+With an API key (deprecated)
   snaplii browse tags                                           categories and brands, with rates
   snaplii browse brand --id BRAND_ID                            a brand's cards, each with its item_id
   snaplii smart cashback --brand-id BRAND_ID --amount AMOUNT    estimated cashback
@@ -141,7 +142,7 @@ With an API key
 With the phone connection
   snaplii agent buy --item-id ITEM_ID --price AMOUNT   charges at once
   snaplii agent order ORDER_ID [--continue]            an order, or continue one after a top-up
-With an API key
+With an API key (deprecated)
   snaplii quote --item-id ITEM_ID --price AMOUNT       the price; nothing is charged
   snaplii purchase --item-id ITEM_ID --price AMOUNT    charges at once
 
@@ -182,7 +183,7 @@ With an API key
         other_names=("cash", "funds", "snaplii-cash"),
         text="""\
   snaplii agent balance    with the phone connection; also what is left of the agent's limit
-  snaplii balance          with an API key
+  snaplii balance          with an API key (deprecated)
 
 - Report only a balance you read. The currency is the account's own: CAD or USD.
 - A balance of 0 is normal for a new account: snaplii help top-up.
