@@ -45,7 +45,7 @@ def test_instinct_and_mcp_steps_use_the_clone():
 def test_the_skill_installs_its_cli_from_the_same_release():
     # A skill installed on its own (e.g. from ClawHub) has no installer beside it,
     # so it names the clone and installer command itself, at the current tag.
-    for relative in ("clawhub-publish/snaplii-cli.md", "clawhub-autopilot/snaplii-autopilot.md"):
+    for relative in ("clawhub-publish/snaplii-cli_en.md", "clawhub-autopilot/snaplii-autopilot_en.md"):
         skill = (ROOT / relative).read_text()
         assert set(re.findall(r"\bv\d+\.\d+\.\d+(?:rc\d+)?\b", skill)) == {TAG}, relative
         assert CLONE in skill, relative
@@ -71,7 +71,7 @@ def test_plugins_that_follow_the_package_version_match_it():
     # The Cursor and Claude plugins carry the package version and pin its CLI tag.
     for relative in ("cursor-plugin/.cursor-plugin/plugin.json", "claude-plugin/.claude-plugin/plugin.json"):
         assert json.loads((ROOT / relative).read_text())["version"] == VERSION, relative
-    for relative in ("cursor-plugin/skills/snaplii-cli/snaplii-cli.md", "claude-plugin/skills/snaplii-cli/snaplii-cli.md"):
+    for relative in ("cursor-plugin/skills/snaplii-cli/snaplii-cli_en.md", "claude-plugin/skills/snaplii-cli/snaplii-cli_en.md"):
         skill = (ROOT / relative).read_text()
         assert set(re.findall(r"\bv\d+\.\d+\.\d+(?:rc\d+)?\b", skill)) == {TAG}, relative
         assert CLONE in skill, relative

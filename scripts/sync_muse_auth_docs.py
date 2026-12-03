@@ -23,12 +23,12 @@ sys.path.insert(0, str(ROOT / "snaplii-cli" / "src"))
 from snaplii import auth  # noqa: E402
 
 TARGETS = (
-    "clawhub-publish/snaplii-cli.md",
-    "claude-plugin/skills/snaplii-cli/snaplii-cli.md",
-    "cursor-plugin/skills/snaplii-cli/snaplii-cli.md",
-    "clawhub-autopilot/snaplii-autopilot.md",
-    "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
-    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
+    "clawhub-publish/snaplii-cli_en.md",
+    "claude-plugin/skills/snaplii-cli/snaplii-cli_en.md",
+    "cursor-plugin/skills/snaplii-cli/snaplii-cli_en.md",
+    "clawhub-autopilot/snaplii-autopilot_en.md",
+    "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
+    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
 )
 # The generated block is the skill's "## Auth" section: from that heading to the
 # next level-2 heading. No comment markers, so the whole section stays visible

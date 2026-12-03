@@ -131,12 +131,12 @@ def test_the_check_needs_no_session_and_works_in_instinct(check, monkeypatch):
 
 
 def test_the_skill_and_the_guide_tell_an_agent_to_check_periodically():
-    skill = (ROOT / "skills/snaplii-cli.md").read_text()
+    skill = (ROOT / "skills/snaplii-cli_en.md").read_text()
     assert "**Check for an update periodically.**" in skill
     assert "At the start of a session, and once a day in a long one, run `snaplii update --check`" in skill
     assert "installs nothing" in skill and "update the way its `next_step` says" in skill
     # The built files agents install carry it too.
-    assert "`snaplii update --check`" in (ROOT / "clawhub-publish/snaplii-cli.md").read_text()
+    assert "`snaplii update --check`" in (ROOT / "clawhub-publish/snaplii-cli_en.md").read_text()
     overview = " ".join(guide.render_guide().split())
     assert "Check for a newer version at the start of a session: snaplii update --check" in overview
     task = " ".join(guide.task_named("update").text.split())

@@ -18,9 +18,9 @@ def flat(text):
 
 
 @pytest.mark.parametrize("relative", [
-    "clawhub-autopilot/snaplii-autopilot.md",
-    "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
-    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
+    "clawhub-autopilot/snaplii-autopilot_en.md",
+    "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
+    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
 ])
 def test_autopilot_skills_wait_for_a_yes_to_the_quote_before_buying(relative):
     text = flat((ROOT / relative).read_text())
@@ -44,7 +44,7 @@ def test_autopilot_prompt_waits_for_a_yes_to_the_quote_before_buying():
 
 
 def test_standalone_autopilot_shows_a_code_in_chat_only_on_request_or_agreement():
-    text = flat((ROOT / "clawhub-autopilot/snaplii-autopilot.md").read_text())
+    text = flat((ROOT / "clawhub-autopilot/snaplii-autopilot_en.md").read_text())
     assert "immediately give them the redemption code" not in text
     assert "hand them the redemption code" not in text
     assert "Show it once they say yes" in text

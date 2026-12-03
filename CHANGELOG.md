@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 - The server's instructions gain a `PHONE CONNECTION` paragraph, in the local server only.
 
 ### Changed
+- **Each skill has an English core and room for a Chinese one.** The cores are now `skills/snaplii-cli_en.md` and `skills/snaplii-autopilot_en.md`, built beside each `SKILL.md` as `<skill>_en.md`. Every `SKILL.md` sends a Chinese conversation to `<skill>_cn.md` and any other to `<skill>_en.md`; until a Chinese source `skills/<skill>_cn.md` is written, the agent reads the English core and answers in Chinese. `scripts/build_skills.py --check` also fails on a core in an agent's folder that no source builds.
 - The CLI's phone-connection logic moved out of the click commands into functions that the MCP server calls too (`snaplii.commands.agent_connection`, `snaplii.commands.agent_orders`). What the CLI prints is the same.
 - `snaplii help connect`, the snaplii-cli skill, the Auth section and the README no longer say the phone connection is CLI only.
 

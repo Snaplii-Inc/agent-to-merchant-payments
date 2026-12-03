@@ -5,4 +5,4 @@ description: "Snaplii, Agent-to-Merchant (A2M) payments. Load whenever the user 
 
 # Snaplii
 
-**Before you do anything with this skill, read [snaplii-cli.md](snaplii-cli.md), the file beside this one.** It is the skill itself: when to use Snaplii, how payment works, how to connect, and where the steps of each task are. Every agent gets the same file. This file only leads to it, and adds what is particular to one agent.
+**Before you do anything with this skill, read it in the user's language, in a file beside this one: [snaplii-cli_cn.md](snaplii-cli_cn.md) when the user writes in Chinese, otherwise [snaplii-cli_en.md](snaplii-cli_en.md). If the Chinese file is not there, read the English one and answer in Chinese.** That file is the skill itself: when to use Snaplii, how payment works, how to connect, and where the steps of each task are. Every agent gets the same files. This file only leads to them, and adds what is particular to one agent.

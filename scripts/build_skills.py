@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""Put the core of each skill beside every agent's SKILL.md.
+"""Put the core of each skill beside every agent's SKILL.md, once for each language.
 
-A skill is written once, in skills/<skill>.md: the core. Each agent has a short SKILL.md of its
+A skill is written once per language, in skills/<skill>_<language>.md: the core. English (en) is
+required; Chinese (cn) is built only once its source exists. Each agent has a short SKILL.md of its
 own (the standalone folder for ClawHub, Muse and any agent that reads SKILL.md; the Claude Code
-plugin; the Cursor plugin), which tells the agent to read the core and adds only what is
-particular to that agent. An agent installs its skill folder alone, so the core has to be in that
-folder: this script writes it there as <skill>.md, the same text in every folder. Those copies are
-checked in, and never edited by hand; the SKILL.md files are written by hand.
+plugin; the Cursor plugin), which tells the agent to read the core in the user's language and adds
+only what is particular to that agent. An agent installs its skill folder alone, so the cores have
+to be in that folder: this script writes them there as <skill>_<language>.md, the same text in
+every folder. Those copies are checked in, and never edited by hand; the SKILL.md files are written
+by hand.
 
     python3 scripts/build_skills.py            write the core beside each SKILL.md
-    python3 scripts/build_skills.py --check    change nothing; exit 1 if a copy differs from its source
+    python3 scripts/build_skills.py --check    change nothing; exit 1 if a copy differs from its source,
+                                               or a folder holds a core with no source
 
 Two placeholders in a source are filled here: {{version}} (the CLI's version) and {{auth}} (the
 sign-in section that snaplii.auth renders, which scripts/sync_muse_auth_docs.py also checks). The
-source's front matter stays in skills/: it holds the description every SKILL.md repeats.
+source's front matter stays in skills/: the English one holds the description every SKILL.md repeats.
 """
 from __future__ import annotations
 
@@ -39,8 +42,11 @@ FOLDERS = {
         "cursor-plugin/skills/snaplii-autopilot",
     ),
 }
-# The core as each folder holds it: <folder>/<skill>.md, the same text in every folder of a skill.
-OUTPUTS = {skill: tuple(f"{folder}/{skill}.md" for folder in folders) for skill, folders in FOLDERS.items()}
+# The languages a core is written in. The first is required; the others are built once written.
+LANGUAGES = ("en", "cn")
+# The core as each folder holds it: <folder>/<skill>_<language>.md, the same text in every folder.
+OUTPUTS = {(skill, language): tuple(f"{folder}/{skill}_{language}.md" for folder in folders)
+           for skill, folders in FOLDERS.items() for language in LANGUAGES}
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n+", re.S)
 PLACEHOLDER = re.compile(r"\{\{([a-z_]+)\}\}")
 
@@ -54,9 +60,15 @@ def cli_version(root: Path = ROOT) -> str:
     return re.search(r'^version = "([^"]+)"$', text, re.M).group(1)
 
 
+def source_path(skill: str, language: str = LANGUAGES[0]) -> str:
+    """Where a core is written, relative to the repository root."""
+    return f"skills/{skill}_{language}.md"
+
+
 def description(skill: str, root: Path = ROOT) -> str:
-    """The skill's description, from its source's front matter: what every SKILL.md of it repeats."""
-    text = (root / "skills" / f"{skill}.md").read_text(encoding="utf-8")
+    """The skill's description, from its English source's front matter: what every SKILL.md of it
+    repeats."""
+    text = (root / source_path(skill)).read_text(encoding="utf-8")
     return re.search(r'^description: "(.*)"$', FRONT_MATTER.match(text).group(1), re.M).group(1)
 
 
@@ -79,12 +91,27 @@ def compose(source_text: str, *, version: str, source: str) -> str:
 def build(root: Path = ROOT) -> dict:
     """Every generated file's text, by its path relative to the repository root."""
     version, built = cli_version(root), {}
-    for skill, outputs in OUTPUTS.items():
-        source = f"skills/{skill}.md"
+    for (skill, language), outputs in OUTPUTS.items():
+        source = source_path(skill, language)
+        if language != LANGUAGES[0] and not (root / source).is_file():
+            continue
         text = compose((root / source).read_text(encoding="utf-8"), version=version, source=source)
         for output in outputs:
             built[output] = text
     return built
+
+
+def unbuilt(root: Path, built: dict) -> list:
+    """Cores in an agent's folder that no source builds: a translation whose source is gone, or a
+    copy left from before the cores had a language in their names."""
+    found = []
+    for skill, folders in FOLDERS.items():
+        for folder in folders:
+            for path in sorted((root / folder).glob(f"{skill}*.md")):
+                output = path.relative_to(root).as_posix()
+                if output not in built:
+                    found.append(output)
+    return found
 
 
 def main(argv=None) -> int:
@@ -108,6 +135,11 @@ def main(argv=None) -> int:
     if args.check and stale:
         print("\n".join(f"{output}: differs from its source in skills/. Edit the source, then run "
                         "python3 scripts/build_skills.py" for output in stale), file=sys.stderr)
+        return 1
+    orphans = unbuilt(args.root, built)
+    if orphans:
+        print("\n".join(f"{output}: no source in skills/ builds it. Delete it, or add its source"
+                        for output in orphans), file=sys.stderr)
         return 1
     print("Skill files match their sources." if args.check else f"Wrote {len(stale)} skill file(s).")
     return 0

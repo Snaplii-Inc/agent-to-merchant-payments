@@ -130,8 +130,8 @@ def _surfaces():
         "cli billpay pay help": billpay.pay_cmd.help,
         # What `snaplii help` and `snaplii help TASK` print: the skills send the agent there.
         "cli guide": "\n".join([guide.render_guide(), *map(guide.render_task, guide.TASKS)]),
-        "cli skill": (ROOT / "clawhub-publish/snaplii-cli.md").read_text(),
-        "autopilot skill": (ROOT / "clawhub-autopilot/snaplii-autopilot.md").read_text(),
+        "cli skill": (ROOT / "clawhub-publish/snaplii-cli_en.md").read_text(),
+        "autopilot skill": (ROOT / "clawhub-autopilot/snaplii-autopilot_en.md").read_text(),
         "README": (ROOT / "README.md").read_text(),
         "claude desktop": (ROOT / "claude-desktop/PROJECT_INSTRUCTIONS.md").read_text(),
         "plugin README": (ROOT / "clawhub-plugin/README.md").read_text(),
@@ -210,10 +210,10 @@ def _limit_surfaces(monkeypatch):
         "cli guide": guide.render_guide(),  # the one screen every agent reads first
     }
     for relative in ("README.md", "snaplii-cli/README.md", "claude-desktop/PROJECT_INSTRUCTIONS.md",
-                     "clawhub-plugin/README.md", "skills/snaplii-cli.md", "skills/snaplii-autopilot.md",
-                     "clawhub-publish/snaplii-cli.md", "clawhub-autopilot/snaplii-autopilot.md",
-                     "claude-plugin/skills/snaplii-cli/snaplii-cli.md", "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
-                     "cursor-plugin/skills/snaplii-cli/snaplii-cli.md", "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
+                     "clawhub-plugin/README.md", "skills/snaplii-cli_en.md", "skills/snaplii-autopilot_en.md",
+                     "clawhub-publish/snaplii-cli_en.md", "clawhub-autopilot/snaplii-autopilot_en.md",
+                     "claude-plugin/skills/snaplii-cli/snaplii-cli_en.md", "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
+                     "cursor-plugin/skills/snaplii-cli/snaplii-cli_en.md", "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
                      "claude-plugin/README.md", "cursor-plugin/README.md"):
         surfaces[relative] = (ROOT / relative).read_text()
     return surfaces
@@ -234,11 +234,11 @@ def test_no_local_text_puts_bill_payments_under_the_key_daily_limit(monkeypatch)
 
 
 def test_autopilot_keeps_its_final_order_gate():
-    skill = (ROOT / "clawhub-autopilot/snaplii-autopilot.md").read_text()
+    skill = (ROOT / "clawhub-autopilot/snaplii-autopilot_en.md").read_text()
     assert "Place Order" in skill and 'explicit "yes"' in skill
     assert "CONFIRM (final order)" in server._AUTOPILOT_WORKFLOW
     # Every agent's autopilot skill is built from the one source (tests/test_skill_sources.py).
-    source = (ROOT / "skills/snaplii-autopilot.md").read_text()
+    source = (ROOT / "skills/snaplii-autopilot_en.md").read_text()
     assert "Place Order" in source and "Confirm & buy" not in source
 
 
@@ -300,7 +300,7 @@ def test_balance_accepts_a_top_level_balance(monkeypatch):
 def test_skills_keep_the_key_out_of_the_agents_shell():
     # Raw-key CLI login is the user's to run; an agent that pipes a key into
     # `snaplii init` puts it through the model.
-    for relative in ("clawhub-publish/snaplii-cli.md", "clawhub-autopilot/snaplii-autopilot.md"):
+    for relative in ("clawhub-publish/snaplii-cli_en.md", "clawhub-autopilot/snaplii-autopilot_en.md"):
         text = " ".join((ROOT / relative).read_text().split())
         assert "explicitly chosen input method" not in text, relative
         assert ("Never pass the key yourself: not through your shell tool, stdin, a heredoc, "
