@@ -20,8 +20,8 @@ NOT_REMOTE = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii
 # The phone connection's tools: the remote server's connection is an OAuth grant, not a phone.
 NOT_REMOTE |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_agent_disconnect",
                "snaplii_agent_balance", "snaplii_agent_catalog", "snaplii_agent_buy", "snaplii_agent_order",
-               "snaplii_agent_order_continue", "snaplii_agent_top_up", "snaplii_agent_top_up_status",
-               "snaplii_agent_top_up_cancel"}
+               "snaplii_agent_order_continue", "snaplii_agent_orders", "snaplii_agent_card",
+               "snaplii_agent_top_up", "snaplii_agent_top_up_status", "snaplii_agent_top_up_cancel"}
 
 BILL_NOT_CAPPED = "bill payments are not subject to it"
 

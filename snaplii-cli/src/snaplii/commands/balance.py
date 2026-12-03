@@ -12,8 +12,8 @@ from snaplii.output import print_json
 def balance_cmd(ctx, country):
     """API-key balance (deprecated); use `snaplii agent balance`.
 
-    API-key sign-in is deprecated: use it only for bill pay, transfers or a card's code,
-    or when the user asks for a key.
+    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
+    outside the phone connection, or when the user asks for a key.
 
     This is the real, current balance pulled from your account — the same
     pool that pays for gift cards and bills. Run this before quoting or

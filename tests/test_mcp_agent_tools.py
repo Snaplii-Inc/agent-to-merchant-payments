@@ -477,7 +477,8 @@ def test_top_up_cancel_takes_back_an_unpaid_top_up(connected_config, httpx_mock)
 
 # The API key is deprecated (2026-12-03): the local server says so where only it is read.
 DEPRECATED_KEY = ("API-key sign-in is deprecated: connect with snaplii_agent_connect first, and use snaplii_connect "
-                  "only for bill pay, a transfer or a card's redemption code, or when the user asks for a key.")
+                  "only for bill pay, a transfer or a card bought outside the phone connection, or when the user "
+                  "asks for a key.")
 
 
 def test_the_server_instructions_call_the_api_key_deprecated():
@@ -489,8 +490,8 @@ def test_the_server_instructions_call_the_api_key_deprecated():
 @pytest.mark.parametrize("name", ["snaplii_connect", "snaplii_init"])
 def test_the_api_key_sign_in_tools_say_they_are_deprecated(name):
     assert tools()[name].description.startswith(
-        "Deprecated API-key sign-in: use it only for bill pay, a transfer or a card's redemption code, or when "
-        "the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available.")
+        "Deprecated API-key sign-in: use it only for bill pay, a transfer or a card bought outside the phone "
+        "connection, or when the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available.")
 
 
 def test_a_top_up_names_every_payment_method_with_the_default_first():
@@ -499,3 +500,31 @@ def test_a_top_up_names_every_payment_method_with_the_default_first():
     assert "name the default first, then the others" in method and "only when" not in method
     assert ("(Apple Pay or Google Pay by default, Alipay, or USDC/USDT; asked how they can pay, name the default "
             "first, then the others)") in server._PHONE_CONNECTION_INSTRUCTIONS
+
+
+
+def test_orders_lists_this_connections_orders_in_tool_terms(connected_config, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/orders", method="GET", json={"orders": [order("PAID", card_no="SIMCARD-1-1")]})
+
+    answer = call("snaplii_agent_orders")
+
+    assert answer["orders"][0]["card_no"] == "SIMCARD-1-1"
+    assert f"snaplii_agent_card with order_id {ORDER_ID}" in answer["orders"][0]["next_step"]
+    assert "snaplii_agent_card with order_id of that order" in answer["next_step"]
+    assert "/api/" not in json.dumps(answer)
+
+
+def test_card_gives_a_paid_orders_code_for_the_checkout(connected_config, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/orders/{ORDER_ID}/card", method="GET", json={
+        "order_id": ORDER_ID, "card_no": "SIMCARD-1-1", "brand_id": "CB0000000000201", "face_value": "25",
+        "currency": "CAD", "card_code": "6006491234567890"})
+
+    answer = call("snaplii_agent_card", order_id=ORDER_ID)
+
+    assert answer["card_code"] == "6006491234567890" and "pin" not in answer
+    assert "in the merchant's checkout" in answer["next_step"]
+    description = tools()["snaplii_agent_card"].description
+    assert "show them in the chat only when the user asks to see them" in description
+    # Both are the local server's: the remote one has no phone connection.
+    assert "snaplii_agent_orders lists this agent's last orders, and snaplii_agent_card gives a PAID order's card " \
+        "code" in server._PHONE_CONNECTION_INSTRUCTIONS

@@ -19,8 +19,8 @@ def quote_cmd(ctx, item_id, price, voucher, cashback, voucher_id):
 
     Nothing is charged.
 
-    API-key sign-in is deprecated: use it only for bill pay, transfers or a card's code,
-    or when the user asks for a key.
+    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
+    outside the phone connection, or when the user asks for a key.
 
     Shows `brand_name` (the brand the item_id belongs to), `order_amount`,
     the `voucher` discount, `snaplii_cash_applied`, and `you_pay`: the amount

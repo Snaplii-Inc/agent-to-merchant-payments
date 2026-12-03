@@ -9,8 +9,8 @@ from snaplii.output import print_json
 def smart_group(ctx):
     """Smart features with an API key: cashback calculator, dashboard.
 
-    API-key sign-in is deprecated: use it only for bill pay, transfers or a card's code,
-    or when the user asks for a key.
+    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
+    outside the phone connection, or when the user asks for a key.
     """
     pass
 
@@ -57,7 +57,7 @@ def cashback_cmd(ctx, brand_id, amount):
 def dashboard_cmd(ctx):
     """Show a summary dashboard of all your gift cards.
 
-    Needs an API key: the phone connection has no card list.
+    Needs an API key: the phone connection lists only the cards this agent bought.
     """
     client: GatewayClient = ctx.obj["client"]
     cards = client.list_all_user_cards()

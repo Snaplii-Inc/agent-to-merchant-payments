@@ -13,8 +13,8 @@ def billpay_group(ctx):
     pay → result. 'save' returns the payCode that 'vouchers', 'quote' and
     'pay' take. Once sent, a bill payment cannot be undone.
     Needs an API key, because the phone connection has no bill pay.
-    API-key sign-in is deprecated: use it only for bill pay, transfers or a card's code,
-    or when the user asks for a key.
+    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
+    outside the phone connection, or when the user asks for a key.
     More: snaplii help bill
     """
     pass

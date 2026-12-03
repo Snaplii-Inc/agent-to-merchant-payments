@@ -70,8 +70,8 @@ def transfer_group():
     A new transfer stays cancellable until auto_finish_at (~5 minutes), then
     the gateway sends it automatically. 'finish' sends it immediately.
     The API key's scope must include P2P or ALL: the phone connection has no transfers.
-    API-key sign-in is deprecated: use it only for bill pay, transfers or a card's code,
-    or when the user asks for a key.
+    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
+    outside the phone connection, or when the user asks for a key.
     More: snaplii help send
     """
 

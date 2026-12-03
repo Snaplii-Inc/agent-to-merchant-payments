@@ -256,12 +256,14 @@ def test_the_phone_connection_comes_first_and_the_api_key_is_deprecated():
     # The owner's choice, 2026-12-03: the API key stays only for what the phone connection cannot do.
     before_auth = CLI_SKILL.split("\n## Auth\n", 1)[0]
     assert "**Connect by phone first.**" in before_auth and "**API-key sign-in is deprecated.**" in before_auth
-    for reason in ("a card's redemption code, a bill payment or a transfer", "a session that has no phone connection",
+    for reason in ("a bill payment, a transfer, or a card bought outside the phone connection",
+                   "a session that has no phone connection",
                    "when the user asks for a key"):
         assert reason in before_auth, reason
     # A key that is already set up is no longer a reason to use it.
     assert "is used as it is" not in before_auth and "phone connection is refused" not in before_auth
     assert "An API-key session is used only for those, even when it is already set up" in before_auth
+    assert "lists the cards it bought and gets their codes" in before_auth
     assert "| To connect with an API key (deprecated), or to log out | `snaplii help api-key` |" in CLI_SKILL
     # The sign-in section the code renders says the same, and so does the first screen of the CLI.
     section = " ".join(auth.render_auth_skill_block().split())
@@ -271,8 +273,8 @@ def test_the_phone_connection_comes_first_and_the_api_key_is_deprecated():
     assert "Connect by phone first (snaplii help connect)" in " ".join(auth.MUSE_AUTH_INSTRUCTION.split())
     overview = " ".join(guide.render_guide().split())
     assert "To sign in, connect by phone: snaplii help connect" in overview
-    assert ("API-key sign-in is deprecated: use it only for bill pay, transfers or a card's code, or when the "
-            "user asks for a key") in overview
+    assert ("API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought outside the "
+            "phone connection, or when the user asks for a key") in overview
     api_key = guide.task_named("api-key")
     assert api_key.title == "API key (deprecated)"
     assert "A key already set up is no reason to use it for anything else" in " ".join(api_key.text.split())
@@ -280,7 +282,8 @@ def test_the_phone_connection_comes_first_and_the_api_key_is_deprecated():
         assert "With an API key (deprecated)" in guide.task_named(name).text, name
     assert [task.name for task in guide.TASKS][:3] == ["connect", "top-up", "api-key"]
     # Where both connections can do a task, the phone connection's commands are named first.
-    for name, first in (("find", "agent catalog"), ("buy", "agent buy"), ("balance", "agent balance")):
+    for name, first in (("find", "agent catalog"), ("buy", "agent buy"), ("balance", "agent balance"),
+                        ("cards", "agent orders")):
         assert guide.task_named(name).commands[0] == first, name
 
 

@@ -32,7 +32,8 @@ ALWAYS = """\
 Always
   - Every result is JSON. Do what its next_step, retry_hint or next_action says.
   - To sign in, connect by phone: snaplii help connect. API-key sign-in is deprecated: use it
-    only for bill pay, transfers or a card's code, or when the user asks for a key.
+    only for bill pay, transfers or cards bought outside the phone connection, or when the user
+    asks for a key.
   - A purchase charges at once. A bill payment cannot be undone. A transfer can be cancelled
     for about 5 minutes, then it sends itself.
   - An API key is scoped and revocable. Its daily limit covers gift cards only; bill payments
@@ -103,8 +104,8 @@ TASKS = (
   snaplii config clear                 log out on this machine
 
 - Deprecated: connect by phone (snaplii help connect). Use a key only for bill pay, transfers
-  or a card's code, or when the user asks for one. A key already set up is no reason to use
-  it for anything else.
+  or cards bought outside the phone connection, or when the user asks for one. A key already
+  set up is no reason to use it for anything else.
 - With a key, has_valid_token must be true. When it is false, do what next_action says,
   then check again.
 - The user makes a key in the Snaplii app: More → Payment Methods → AI Payment Management →
@@ -155,24 +156,28 @@ With an API key (deprecated)
 - Refused (invalid_item_id, amount_out_of_range, MCAP2107): nothing was charged. Browse again,
   copy the item_id, and retry once. If it is refused again, stop and tell the user.
 - Outcome indeterminate, or order status UNKNOWN: it may have gone through. Look for the new
-  card in `snaplii giftcard list` (every page) before buying again. `agent buy --key KEY` asks
-  about the same order without buying twice.
+  card in `snaplii giftcard list` (every page) before buying again. After `agent buy`, use
+  `agent orders` or `agent buy --key KEY`: neither buys twice.
 - NEEDS_TOP_UP: top up, then continue the order. OVER_LIMIT: the user buys it in the app.
 """,
     ),
     Task(
         name="cards",
         title="Owned cards and their codes",
-        commands=("giftcard list", "giftcard detail", "smart dashboard"),
+        commands=("agent orders", "agent card", "giftcard list", "giftcard detail", "smart dashboard"),
         other_names=("giftcard", "giftcards", "gift-cards", "code", "codes", "pin", "redeem",
                      "wallet", "dashboard", "inventory"),
         text="""\
+With the phone connection: the cards this agent bought
+  snaplii agent orders                          its last 20 orders, newest first
+  snaplii agent card ORDER_ID                   a PAID order's card_code and pin
+With an API key: every card the user owns
   snaplii giftcard list [--page N]              owned cards, without codes
   snaplii giftcard detail --card-no CARD_NO     one card's code and PIN
   snaplii smart dashboard                       a summary of owned cards
 
 - Codes and PINs are confidential. Get one when the user asks for it or needs it to check out.
-- The code is `cardCode` if present, otherwise `pin`; both sit under `data`.
+- With an API key, the code is `cardCode` if present, otherwise `pin`; both sit under `data`.
 - A card just bought can take about 10 seconds to appear.
 - The user adds the code in the merchant's app or site: Payment → Add Gift Card.
 """,

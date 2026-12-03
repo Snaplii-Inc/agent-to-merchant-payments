@@ -239,8 +239,8 @@ def render_auth_skill_block() -> str:
 
 This section is the API-key path, which is deprecated. When a connection is
 needed, connect by phone first (`snaplii help connect`). Come here only when the
-task needs an API key (a card's redemption code, a bill payment or a transfer),
-when the session has neither the CLI nor the `snaplii_agent_*` MCP tools, or
+task needs an API key (a bill payment, a transfer, or a card bought outside the
+phone connection), when the session has neither the CLI nor the `snaplii_agent_*` MCP tools, or
 when the user asks for an API key. An API-key session that is already set up is
 used only for those.
 
