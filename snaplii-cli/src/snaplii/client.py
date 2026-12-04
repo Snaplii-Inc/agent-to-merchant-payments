@@ -842,6 +842,15 @@ class GatewayClient:
         """Checks an order again after the user topped up their Snaplii Cash."""
         return self._agent_request("POST", f"/api/agent/v1/orders/{order_id}/continue", bearer=agent_token)
 
+    def list_agent_orders(self, agent_token: str) -> dict:
+        """This connection's last orders, newest first; the gateway answers at most 20."""
+        return self._agent_request("GET", "/api/agent/v1/orders", bearer=agent_token)
+
+    def get_agent_card(self, agent_token: str, order_id: str) -> dict:
+        """The card a PAID order bought, with its code and PIN for the merchant's checkout. The gateway
+        neither caches nor logs this answer."""
+        return self._agent_request("GET", f"/api/agent/v1/orders/{order_id}/card", bearer=agent_token)
+
     def start_top_up(self, agent_token: str, amount: str, payment_method: str | None = None) -> dict:
         """Asks the user to add ``amount`` dollars to Snaplii Cash.
 

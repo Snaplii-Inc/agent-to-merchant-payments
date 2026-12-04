@@ -7,7 +7,10 @@ from snaplii.output import print_json
 @click.group("browse")
 @click.pass_context
 def browse_group(ctx):
-    """Find a gift card: the categories and brands, then one brand's cards.
+    """API-key catalog (deprecated); use `snaplii agent catalog`.
+
+    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
+    outside the phone connection, or when the user asks for a key.
 
     The catalog is already filtered to the account's country (CA or US), which
     `snaplii config show` gives as `country`. 'tags' lists categories with
@@ -22,7 +25,7 @@ def browse_group(ctx):
 @click.option("--channel", default="HOME_PAGE", help="Channel: HOME_PAGE or SEND_GIFT")
 @click.pass_context
 def browse_tags(ctx, channel):
-    """List all card categories (tags) with brand summaries.
+    """Deprecated: use `snaplii agent catalog`. List all card categories (tags) with brand summaries.
 
     Each brand comes with its name, cashback rate and brand ID. Pass the brand
     ID to `snaplii browse brand --id`.
@@ -36,7 +39,7 @@ def browse_tags(ctx, channel):
 @click.option("--id", "brand_id", required=True, help="Card brand ID (e.g. CB0000000000135)")
 @click.pass_context
 def browse_brand(ctx, brand_id):
-    """Get card brand details including available denominations.
+    """Deprecated: use `snaplii agent catalog BRAND_ID`. Get card brand details including available denominations.
 
     A FIXED denomination has one `amount`; a VARIABLE one has a `min` and a
     `max`, and any amount between them can be bought. Each entry's `item_id`

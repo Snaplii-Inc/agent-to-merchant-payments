@@ -32,6 +32,9 @@ PAYMENT_METHODS = ("stripe", "alipay", "stablecoin")
 #        REFUSED       Snaplii refused it; nothing was charged. Final
 #        UNKNOWN       Snaplii didn't confirm the payment: never order again
 #        EXPIRED       waited for a top-up too long and was closed; nothing was charged. Final
+#   3. `snaplii agent card ORDER_ID`: the code and PIN of a PAID order's card, for the merchant's
+#      checkout. `snaplii agent orders` lists this connection's last 20 orders, newest first, to find
+#      an order again. Cards bought in the Snaplii app or with an API key are not there.
 #
 # `snaplii agent top-up 50` asks the user to add 50 dollars to their Snaplii Cash. The gateway texts
 # the pay link to the phone that approved the agent (texted_to); where it may also show it (local
@@ -103,6 +106,19 @@ class ConnectedAgent:
 
     def continue_order(self, order_id: str) -> dict:
         return self._ask(self._client.continue_agent_order, order_id)
+
+    def orders(self) -> dict:
+        """This connection's last orders (the gateway answers at most 20), newest first, each as
+        order_to_show words it, with what the list leaves out."""
+        listed = self._ask(self._client.list_agent_orders).get("orders") or []
+        orders = [self.order_to_show(order) for order in listed]
+        return {"orders": orders, "next_step": _orders_next_step(orders, self._actions)}
+
+    def card(self, order_id: str) -> dict:
+        """A PAID order's card: its code (card_code) and PIN, which are confidential."""
+        card = self._ask(self._client.get_agent_card, order_id)
+        card["next_step"] = CARD_NEXT_STEP
+        return card
 
     def order_to_show(self, order: dict) -> dict:
         """The order with its amounts as money and its next_step."""
@@ -203,6 +219,29 @@ def agent_order_cmd(ctx, order_id, resume, timeout):
     agent = _connected_agent(ctx)
     order = agent.continue_order(order_id) if resume else agent.order(order_id)
     print_json(_settled(agent, order, timeout))
+
+
+@click.command("orders")
+@click.pass_context
+def agent_orders_cmd(ctx):
+    """List this agent's last orders through the phone connection, newest first (at most 20).
+
+    A PAID order's card code comes from 'snaplii agent card ORDER_ID'. Cards bought in the Snaplii
+    app, with an API key or through another connection are not listed.
+    """
+    print_json(_connected_agent(ctx).orders())
+
+
+@click.command("card")
+@click.argument("order_id")
+@click.pass_context
+def agent_card_cmd(ctx, order_id):
+    """Get the code and PIN of the card a PAID order bought, for the merchant's checkout.
+
+    They are confidential: they go into the checkout, and into the chat only when the user asks to
+    see them.
+    """
+    print_json(_connected_agent(ctx).card(order_id))
 
 
 @click.command("top-up")
@@ -310,8 +349,9 @@ def _order_with_next_step(order: dict, actions) -> dict:
         "another order.",
         "PAYING": f"Snaplii is paying this order. Check it again in a few seconds with "
         f"{actions.order(order_id)}. Do not order again.",
-        "PAID": "Paid from Snaplii Cash; the card is in the user's Snaplii wallet, where they open it in the "
-        "Snaplii app. Never show the card's code or PIN in the chat.",
+        "PAID": "Paid from Snaplii Cash; the card is in the user's Snaplii wallet. For the merchant's "
+        f"checkout, get its code with {actions.card(order_id)}. Show a code or PIN in the chat only when the "
+        "user asks to see it.",
         "EXPIRED": "This order waited for a top-up too long and was closed; nothing was charged. To buy it, "
         f"{actions.buy_as_new_order}, so it is a new order.",
     }.get(order.get("status"))
@@ -361,6 +401,22 @@ def _top_up_with_next_step(top_up: dict, actions) -> dict:
     if next_step:
         top_up["next_step"] = next_step
     return top_up
+
+
+# What an agent does with a card's code and PIN, which the gateway reads for one answer and keeps nowhere.
+CARD_NEXT_STEP = ("Enter card_code, and pin if there is one, in the merchant's checkout (Payment, then Add Gift "
+                  "Card). Keep them out of the chat: show them only when the user asks to see them to check out "
+                  "themselves, and never put them in a summary or a log.")
+
+
+def _orders_next_step(orders: list, actions) -> str:
+    """What the order list is, and where the cards it leaves out are."""
+    elsewhere = ("Cards bought in the Snaplii app, with an API key or through another connection are not listed: "
+                 "they are in the user's Snaplii wallet in the app.")
+    if not orders:
+        return "This agent has no orders through its phone connection yet. " + elsewhere
+    return (f"This agent's last orders through its phone connection, newest first (at most 20). For a PAID "
+            f"order's card code, {actions.run} {actions.card()}. " + elsewhere)
 
 
 def _names_the_api(next_step) -> bool:

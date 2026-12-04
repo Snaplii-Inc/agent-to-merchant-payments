@@ -11,7 +11,7 @@ READ_ONLY = {
     "snaplii_billpay_history", "snaplii_billpay_vouchers", "snaplii_billpay_quote",
     "snaplii_billpay_result", "snaplii_transfer_status", "snaplii_transfer_list",
     "snaplii_agent_connection", "snaplii_agent_balance", "snaplii_agent_catalog",
-    "snaplii_agent_order", "snaplii_agent_top_up_status",
+    "snaplii_agent_order", "snaplii_agent_orders", "snaplii_agent_card", "snaplii_agent_top_up_status",
 }
 # Tools that move money or undo a pending money movement, and the one that ends the phone
 # connection, which only the user's approval of a new sign-in brings back.

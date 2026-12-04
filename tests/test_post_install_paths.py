@@ -17,8 +17,8 @@ from snaplii import auth, guide
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text()
 # The source every agent's SKILL.md is built from (scripts/build_skills.py), and one built file.
-CLI_SKILL = (ROOT / "skills/snaplii-cli.md").read_text()
-AUTOPILOT = (ROOT / "clawhub-autopilot/snaplii-autopilot.md").read_text()
+CLI_SKILL = (ROOT / "skills/snaplii-cli_en.md").read_text()
+AUTOPILOT = (ROOT / "clawhub-autopilot/snaplii-autopilot_en.md").read_text()
 
 
 def _components():

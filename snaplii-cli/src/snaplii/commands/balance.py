@@ -10,7 +10,10 @@ from snaplii.output import print_json
               help="Your country (CA or US) — sets the currency label (CA=CAD, US=USD)")
 @click.pass_context
 def balance_cmd(ctx, country):
-    """Show your spendable Snaplii Cash / cashback balance.
+    """API-key balance (deprecated); use `snaplii agent balance`.
+
+    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
+    outside the phone connection, or when the user asks for a key.
 
     This is the real, current balance pulled from your account — the same
     pool that pays for gift cards and bills. Run this before quoting or

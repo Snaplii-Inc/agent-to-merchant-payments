@@ -557,7 +557,7 @@ The local server also offers one MCP prompt, `snaplii_autopilot`, which carries 
 agent-to-merchant-payments/
 ├── snaplii-cli/        # Python CLI (PyPI: snaplii-cli); also the library the MCP server uses
 ├── mcp-server/         # MCP server (PyPI: snaplii-mcp), 26 tools + the snaplii_autopilot prompt
-├── skills/             # The core of each skill, written once (snaplii-cli.md, snaplii-autopilot.md)
+├── skills/             # The core of each skill, written once (snaplii-cli_en.md, snaplii-autopilot_en.md; a Chinese _cn.md once written)
 ├── clawhub-publish/    # snaplii-cli skill folder: a short SKILL.md and the core beside it (ClawHub: snaplii-a2m-payment)
 ├── clawhub-autopilot/  # snaplii-autopilot skill folder, laid out the same way (ClawHub: snaplii-autopilot)
 ├── clawhub-plugin/     # ClawHub MCP bundle plugin (snaplii-a2m-mcp)

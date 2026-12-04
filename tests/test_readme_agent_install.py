@@ -166,14 +166,14 @@ def test_manual_install_snippet_runs_and_refuses_an_unset_directory(tmp_path):
     for name in ("snaplii-cli", "snaplii-autopilot"):
         assert (tmp_path / "skills" / name / "SKILL.md").is_file()
         # The SKILL.md leads to the core, so the core has to arrive with it.
-        assert (tmp_path / "skills" / name / f"{name}.md").is_file()
+        assert (tmp_path / "skills" / name / f"{name}_en.md").is_file()
         assert not any(p.name.startswith("clawhub-") for p in (tmp_path / "skills" / name).iterdir())
 
 
 # Codex review, 2026-10-10: reinstall, recovery and update paths.
 
 # The core of the skill, as the standalone folder holds it beside its SKILL.md.
-SKILL = (Path(__file__).resolve().parents[1] / "clawhub-publish" / "snaplii-cli.md").read_text()
+SKILL = (Path(__file__).resolve().parents[1] / "clawhub-publish" / "snaplii-cli_en.md").read_text()
 
 
 def test_skill_prefers_the_installer_cli_over_path():

@@ -1,6 +1,8 @@
-"""Each skill is written once, in skills/<skill>.md: the core. Every agent has a short SKILL.md
-of its own that tells it to read the core and adds only what is particular to that agent.
-scripts/build_skills.py puts the core beside each SKILL.md, the same text in every folder.
+"""Each skill is written once per language, in skills/<skill>_<language>.md: the core. English
+(en) is required; Chinese (cn) is built once someone writes it. Every agent has a short SKILL.md of
+its own that tells it to read the core in the user's language and adds only what is particular to
+that agent. scripts/build_skills.py puts the cores beside each SKILL.md, the same text in every
+folder.
 
 So: a built core is never edited by hand, a SKILL.md carries no skill text of its own, the core
 stays short, and it sends the agent to `snaplii help` for the procedure it does not carry."""
@@ -22,11 +24,13 @@ build_skills = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_skills)
 
 SKILLS = ("snaplii-cli", "snaplii-autopilot")
-ALL_OUTPUTS = sorted(output for outputs in build_skills.OUTPUTS.values() for output in outputs)
+# The cores built today: the English ones. No Chinese source is written yet.
+ALL_OUTPUTS = sorted(output for (skill, language), outputs in build_skills.OUTPUTS.items()
+                     if language == "en" for output in outputs)
 SKILL_FILES = sorted((skill, f"{folder}/SKILL.md") for skill, folders in build_skills.FOLDERS.items()
                      for folder in folders)
 # The core of the snaplii-cli skill, as agents get it.
-CLI_SKILL = (ROOT / "clawhub-publish/snaplii-cli.md").read_text()
+CLI_SKILL = (ROOT / "clawhub-publish/snaplii-cli_en.md").read_text()
 # What a SKILL.md may name of its own agent, by the folder it is in.
 AGENT_WORDS = {"claude-plugin": ("Claude Code", "Claude in Chrome", "/plugin", "/mcp", "/chrome"),
                "cursor-plugin": ("Cursor",)}
@@ -53,33 +57,38 @@ def test_every_built_core_matches_its_source():
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_a_skill_has_one_source_and_three_folders_it_is_installed_from():
-    assert set(build_skills.OUTPUTS) == set(SKILLS)
+def test_a_skill_has_a_source_per_language_and_three_folders_it_is_installed_from():
+    assert set(build_skills.OUTPUTS) == {(skill, language) for skill in SKILLS for language in ("en", "cn")}
     assert len(ALL_OUTPUTS) == len(set(ALL_OUTPUTS)) == 6
-    # skills/ holds the two sources and nothing else.
-    assert sorted(path.name for path in (ROOT / "skills").iterdir()) == ["snaplii-autopilot.md", "snaplii-cli.md"]
+    # skills/ holds the two English sources and nothing else, until a Chinese one is written.
+    assert sorted(path.name for path in (ROOT / "skills").iterdir()) == ["snaplii-autopilot_en.md", "snaplii-cli_en.md"]
     # A folder an agent installs holds its SKILL.md and the core, and no other skill text.
     for skill, folders in build_skills.FOLDERS.items():
         for folder in folders:
-            assert sorted(path.name for path in (ROOT / folder).glob("*.md")) == ["SKILL.md", f"{skill}.md"], folder
+            assert sorted(path.name for path in (ROOT / folder).glob("*.md")) == ["SKILL.md", f"{skill}_en.md"], folder
 
 
 @pytest.mark.parametrize("skill", SKILLS)
 def test_every_agent_gets_the_same_core(skill):
-    texts = {(ROOT / output).read_bytes() for output in build_skills.OUTPUTS[skill]}
+    texts = {(ROOT / output).read_bytes() for output in build_skills.OUTPUTS[(skill, "en")]}
     assert len(texts) == 1, skill
 
 
 @pytest.mark.parametrize("skill, relative", SKILL_FILES)
 def test_an_agents_skill_file_leads_to_the_core_and_adds_only_its_own_lines(skill, relative):
     text = (ROOT / relative).read_text()
-    core = f"{skill}.md"
+    english, chinese = f"{skill}_en.md", f"{skill}_cn.md"
     # The front matter is what makes an agent load the skill: the same description for every agent.
     assert text.startswith(f'---\nname: {skill}\ndescription: "{build_skills.description(skill)}"\n---\n'), relative
     body = text.split("\n---\n", 1)[1]
     first = next(line for line in body.splitlines() if line and not line.startswith("#"))
-    assert first.startswith(f"**Before you do anything with this skill, read [{core}]({core}), the file beside this one.**")
-    assert (ROOT / relative).with_name(core).is_file()
+    # It sends a Chinese conversation to the Chinese core, any other to the English one, and to the
+    # English one while no Chinese core is there.
+    assert first.startswith("**Before you do anything with this skill, read it in the user's language, in a file "
+                            f"beside this one: [{chinese}]({chinese}) when the user writes in Chinese, otherwise "
+                            f"[{english}]({english}). If the Chinese file is not there, read the English one and "
+                            "answer in Chinese.**"), relative
+    assert (ROOT / relative).with_name(english).is_file()
     # It carries no skill text of its own: a few lines for its agent at most, and no command to run.
     assert len(text.splitlines()) <= 20, relative
     assert "```" not in text and "## Auth" not in text and "snaplii help" not in text
@@ -114,12 +123,34 @@ def test_a_hand_edit_to_a_built_core_is_caught_and_not_overwritten_by_the_check(
 
 @pytest.mark.parametrize("skill", SKILLS)
 def test_one_change_to_a_source_reaches_every_agents_core(checkout, skill):
-    source = checkout / "skills" / f"{skill}.md"
+    source = checkout / "skills" / f"{skill}_en.md"
     source.write_text(source.read_text().replace("## Safety", "## Safety first").replace(
         "## Facts for every task", "## Facts that hold for every task"))
     assert run_build("--root", checkout).returncode == 0
     changed = [output for output in ALL_OUTPUTS if (checkout / output).read_text() != (ROOT / output).read_text()]
-    assert sorted(changed) == sorted(build_skills.OUTPUTS[skill])
+    assert sorted(changed) == sorted(build_skills.OUTPUTS[(skill, "en")])
+
+
+def test_a_chinese_core_is_built_once_its_source_is_written(checkout):
+    english = (checkout / "skills/snaplii-cli_en.md").read_text()
+    (checkout / "skills/snaplii-cli_cn.md").write_text(english.replace("# Snaplii", "# Snaplii（中文）", 1))
+    assert run_build("--root", checkout).returncode == 0
+    for output in build_skills.OUTPUTS[("snaplii-cli", "cn")]:
+        text = (checkout / output).read_text()
+        assert text.startswith("# Snaplii（中文）") and "{{" not in text, output
+    # Only the skill that has a Chinese source gets a Chinese core.
+    assert not any((checkout / output).exists() for output in build_skills.OUTPUTS[("snaplii-autopilot", "cn")])
+    assert run_build("--check", "--root", checkout).returncode == 0
+    # A Chinese core whose source is gone is caught.
+    (checkout / "skills/snaplii-cli_cn.md").unlink()
+    result = run_build("--check", "--root", checkout)
+    assert result.returncode == 1 and "clawhub-publish/snaplii-cli_cn.md: no source" in result.stderr, result.stderr
+
+
+def test_a_core_left_from_before_the_language_names_is_caught(checkout):
+    (checkout / "clawhub-publish/snaplii-cli.md").write_text("# Snaplii\n")
+    result = run_build("--check", "--root", checkout)
+    assert result.returncode == 1 and "clawhub-publish/snaplii-cli.md: no source" in result.stderr, result.stderr
 
 
 def test_the_release_tag_in_a_skill_comes_from_the_cli_version(checkout):
@@ -133,7 +164,7 @@ def test_the_release_tag_in_a_skill_comes_from_the_cli_version(checkout):
 
 
 def test_a_placeholder_the_build_cannot_fill_stops_it(checkout):
-    source = checkout / "skills" / "snaplii-cli.md"
+    source = checkout / "skills" / "snaplii-cli_en.md"
     source.write_text(source.read_text() + "\n{{host_notes}}\n")
     before = {output: (checkout / output).read_bytes() for output in ALL_OUTPUTS}
     result = run_build("--root", checkout)
@@ -143,7 +174,7 @@ def test_a_placeholder_the_build_cannot_fill_stops_it(checkout):
 
 
 def test_a_source_without_front_matter_stops_the_build(checkout):
-    source = checkout / "skills" / "snaplii-cli.md"
+    source = checkout / "skills" / "snaplii-cli_en.md"
     source.write_text(source.read_text().split("\n---\n", 1)[1])
     result = run_build("--root", checkout)
     assert result.returncode == 1 and "no front matter" in result.stderr, result.stderr
@@ -166,7 +197,7 @@ def test_built_cores_are_whole_and_plain(output):
 def test_a_skill_names_no_agent_of_its_own(skill):
     # One file serves every agent, so what is true of one agent only does not go in it. The
     # sign-in section is the exception: the code renders it, with a part for each host.
-    source = (ROOT / "skills" / f"{skill}.md").read_text()
+    source = (ROOT / "skills" / f"{skill}_en.md").read_text()
     for name in ("Cursor", "Claude Code", "Claude in Chrome", "Claude Desktop", "/plugin", "Muse", "Instinct"):
         assert name not in source, (skill, name)
 
@@ -175,11 +206,11 @@ def test_a_skill_names_no_agent_of_its_own(skill):
 # fits and where the how is; a line of procedure goes into `snaplii help` (snaplii/guide.py).
 @pytest.mark.parametrize("skill", SKILLS)
 def test_a_skill_stays_short(skill):
-    assert len((ROOT / "skills" / f"{skill}.md").read_text().splitlines()) <= 90, skill
+    assert len((ROOT / "skills" / f"{skill}_en.md").read_text().splitlines()) <= 90, skill
 
 
 def test_the_cli_skill_runs_no_commands_but_its_own_install():
-    source = (ROOT / "skills/snaplii-cli.md").read_text()
+    source = (ROOT / "skills/snaplii-cli_en.md").read_text()
     before_install, install = source.split("## Install", 1)
     assert "```" not in before_install
     assert install.count("```bash") == 1
@@ -221,35 +252,54 @@ def test_the_cli_skill_loads_for_any_shopping_not_only_when_snaplii_is_named():
     assert "If no card fits, say so in one line and carry on" in when
 
 
-def test_the_phone_connection_comes_first_and_the_api_key_second():
+def test_the_phone_connection_comes_first_and_the_api_key_is_deprecated():
+    # The owner's choice, 2026-12-03: the API key stays only for what the phone connection cannot do.
     before_auth = CLI_SKILL.split("\n## Auth\n", 1)[0]
-    assert "**Connect by phone first.**" in before_auth
-    for reason in ("a card's redemption code, a bill payment or a transfer", "a session that has neither of them",
-                   "when the phone connection is refused", "when the user asks for a key"):
+    assert "**Connect by phone first.**" in before_auth and "**API-key sign-in is deprecated.**" in before_auth
+    for reason in ("a bill payment, a transfer, or a card bought outside the phone connection",
+                   "a session that has no phone connection",
+                   "when the user asks for a key"):
         assert reason in before_auth, reason
-    assert "A session that is already connected, either way, is used as it is" in before_auth
+    # A key that is already set up is no longer a reason to use it.
+    assert "is used as it is" not in before_auth and "phone connection is refused" not in before_auth
+    assert "An API-key session is used only for those, even when it is already set up" in before_auth
+    assert "lists the cards it bought and gets their codes" in before_auth
+    assert "| To connect with an API key (deprecated), or to log out | `snaplii help api-key` |" in CLI_SKILL
     # The sign-in section the code renders says the same, and so does the first screen of the CLI.
     section = " ".join(auth.render_auth_skill_block().split())
-    assert "This section is the API-key path" in section
+    assert "This section is the API-key path, which is deprecated" in section
     assert "connect by phone first (`snaplii help connect`)" in section
+    assert "An API-key session that is already set up is used only for those" in section
     assert "Connect by phone first (snaplii help connect)" in " ".join(auth.MUSE_AUTH_INSTRUCTION.split())
     overview = " ".join(guide.render_guide().split())
-    assert "To sign in, connect by phone first: snaplii help connect" in overview
+    assert "To sign in, connect by phone: snaplii help connect" in overview
+    assert ("API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought outside the "
+            "phone connection, or when the user asks for a key") in overview
+    api_key = guide.task_named("api-key")
+    assert api_key.title == "API key (deprecated)"
+    assert "A key already set up is no reason to use it for anything else" in " ".join(api_key.text.split())
+    for name in ("find", "buy"):
+        assert "With an API key (deprecated)" in guide.task_named(name).text, name
     assert [task.name for task in guide.TASKS][:3] == ["connect", "top-up", "api-key"]
     # Where both connections can do a task, the phone connection's commands are named first.
-    for name, first in (("find", "agent catalog"), ("buy", "agent buy"), ("balance", "agent balance")):
+    for name, first in (("find", "agent catalog"), ("buy", "agent buy"), ("balance", "agent balance"),
+                        ("cards", "agent orders")):
         assert guide.task_named(name).commands[0] == first, name
 
 
-def test_a_top_up_is_offered_with_apple_pay():
-    assert "**Top up with Apple Pay.**" in CLI_SKILL and "Use Alipay only when the user asks for it" in CLI_SKILL
+def test_a_top_up_names_every_payment_method_with_the_default_first():
+    # Users did not hear of the other methods (2026-12-03): the skill and the guide name them all.
+    paying = CLI_SKILL.split("**Paying for a top-up.**", 1)[1].split("\n\n", 1)[0]
+    assert "you have not read the payment methods in this session, look them up first" in paying
+    assert ("Apple Pay or Google Pay (the default), Alipay, and a transfer of USDC or USDT (`stablecoin`), "
+            "which takes minutes to arrive") in paying
+    assert "| To know how they can pay for a top-up | `snaplii help top-up` |" in CLI_SKILL
     top_up = guide.task_named("top-up").text
+    flat = " ".join(top_up.split())
+    assert ("Pay with: Apple Pay or Google Pay (the default), Alipay (--payment-method alipay), or USDC/USDT "
+            "(--payment-method stablecoin; takes minutes)") in flat
+    assert "Asked how they can pay: name the default first, then the others." in flat
     command = next(line for line in top_up.splitlines() if "snaplii agent top-up AMOUNT" in line)
     assert "Apple Pay" in command and "--payment-method" not in command
-    assert "Add --payment-method alipay only when the user asks for Alipay" in top_up
-
-
-def test_a_stablecoin_top_up_is_named_as_a_method_only_for_a_user_who_asks_for_it():
-    assert "The same holds for a transfer of USDC or USDT (`stablecoin`)" in CLI_SKILL
-    top_up = guide.task_named("top-up").text
-    assert "Add --payment-method stablecoin only when the user asks to pay with USDC or USDT" in top_up
+    for text in (CLI_SKILL, top_up):
+        assert "only when the user asks" not in text and "Alipay only" not in text

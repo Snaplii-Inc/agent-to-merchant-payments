@@ -60,7 +60,7 @@ RULES: never show internal IDs (brandId/templateId/cardNo); for delivery prefer 
 
 # Kept out of _SERVER_INSTRUCTIONS, which scripts/export_remote_tools.py turns into the remote
 # server's instructions: the remote server has no snaplii_agent_* tools.
-_PHONE_CONNECTION_INSTRUCTIONS = """PHONE CONNECTION: the snaplii_agent_* tools use a second connection that needs no API key: the user approves it on their phone. When the user is not connected at all, connect this way first. snaplii_agent_connect with your agent name and the user's mobile number texts them a sign-in link and returns a match_code; tell the user that code, because the text does not contain it. They open the link and type the code to approve, and a phone with no Snaplii account signs up the same way. Then call snaplii_agent_connect again without the phone to wait for them. Once connected: snaplii_agent_balance shows their Snaplii Cash and what is left of this agent's daily limit; snaplii_agent_catalog and snaplii_agent_buy buy a gift card under that limit; snaplii_agent_top_up asks the user to add funds on a pay link texted to them (Apple Pay or Google Pay; Alipay only when they ask for it), so a short balance needs no trip to the app. Each result's next_step says what to do next. A card's redemption code, bill payments and transfers are not in this connection: they need the API-key tools (snaplii_connect). The two connections are separate: the snaplii_agent_* tools never use the API key, and the other tools never use the phone connection."""
+_PHONE_CONNECTION_INSTRUCTIONS = """PHONE CONNECTION: the snaplii_agent_* tools use a second connection that needs no API key: the user approves it on their phone. When the user is not connected at all, connect this way first. snaplii_agent_connect with your agent name and the user's mobile number texts them a sign-in link and returns a match_code; tell the user that code, because the text does not contain it. They open the link and type the code to approve, and a phone with no Snaplii account signs up the same way. Then call snaplii_agent_connect again without the phone to wait for them. Once connected: snaplii_agent_balance shows their Snaplii Cash and what is left of this agent's daily limit; snaplii_agent_catalog and snaplii_agent_buy buy a gift card under that limit; snaplii_agent_top_up asks the user to add funds on a pay link texted to them (Apple Pay or Google Pay by default, Alipay, or USDC/USDT; asked how they can pay, name the default first, then the others), so a short balance needs no trip to the app. Each result's next_step says what to do next. snaplii_agent_orders lists this agent's last orders, and snaplii_agent_card gives a PAID order's card code for the merchant's checkout. Bill payments, transfers and cards bought outside this connection (in the app or with a key) are not in it: they need the API-key tools (snaplii_connect). API-key sign-in is deprecated: connect with snaplii_agent_connect first, and use snaplii_connect only for bill pay, a transfer or a card bought outside the phone connection, or when the user asks for a key. An API-key session that is already set up is no reason to use it for anything else. The two connections are separate: the snaplii_agent_* tools never use the API key, and the other tools never use the phone connection."""
 
 
 def _server_instructions() -> str:
@@ -271,6 +271,10 @@ async def _call_agent_tool(name: str, arguments: dict) -> dict:
         return await _agent_order_once_paid(agent, agent.order(arguments["order_id"]))
     if name == "snaplii_agent_order_continue":
         return await _agent_order_once_paid(agent, agent.continue_order(arguments["order_id"]))
+    if name == "snaplii_agent_orders":
+        return agent.orders()
+    if name == "snaplii_agent_card":
+        return agent.card(arguments["order_id"])
     if name == "snaplii_agent_top_up":
         return agent.top_up_to_show(agent.start_top_up(arguments["amount"], arguments.get("payment_method")))
     if name == "snaplii_agent_top_up_status":
@@ -587,6 +591,8 @@ TOOL_ANNOTATIONS: dict[str, types.ToolAnnotations] = {
     "snaplii_agent_buy": _hints("Buy a gift card under the agent's limit", destructive=True),
     "snaplii_agent_order": _hints("Get an order of the phone connection", read_only=True),
     "snaplii_agent_order_continue": _hints("Continue an order after a top-up", destructive=True),
+    "snaplii_agent_orders": _hints("List the phone connection's orders", read_only=True),
+    "snaplii_agent_card": _hints("Get the card code of a paid order", read_only=True),
     "snaplii_agent_top_up": _hints("Ask the user to top up Snaplii Cash"),
     "snaplii_agent_top_up_status": _hints("Get top-up status", read_only=True),
     "snaplii_agent_top_up_cancel": _hints("Cancel an unpaid top-up", destructive=True, idempotent=True),
@@ -603,7 +609,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_init",
-            description="Authenticate with the user's Snaplii API key — FALLBACK path. PREFER snaplii_connect, which opens a secure card so the key never enters the chat/model context. Use snaplii_init when the client has neither a card nor a page and the user chooses to paste the key; the key then passes through the model context once. The key is scoped and revocable (its hard per-key daily limit set in the app only covers gift cards; bill payments are not subject to it, and transfers have a separate rolling 24-hour limit), spends only prepaid Snaplii Cash, and is exchanged for a session token, never stored on disk. Don't echo the raw key back in chat.",
+            description="Deprecated API-key sign-in: use it only for bill pay, a transfer or a card bought outside the phone connection, or when the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available. Authenticate with the user's Snaplii API key — FALLBACK path. PREFER snaplii_connect, which opens a secure card so the key never enters the chat/model context. Use snaplii_init when the client has neither a card nor a page and the user chooses to paste the key; the key then passes through the model context once. The key is scoped and revocable (its hard per-key daily limit set in the app only covers gift cards; bill payments are not subject to it, and transfers have a separate rolling 24-hour limit), spends only prepaid Snaplii Cash, and is exchanged for a session token, never stored on disk. Don't echo the raw key back in chat.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -615,7 +621,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_connect",
-            description="Securely connect the user's Snaplii account via a secure card where the user types their API key directly (never through the chat or model). If the host supplies the key in the SNAPLII_API_KEY plugin variable, this logs in with it directly and no card appears. ⛔ DO NOT CALL IF ALREADY CONNECTED: invoking this renders a connect card on card hosts (ChatGPT / Claude desktop / Codex) EVEN WHEN already authenticated. FIRST check snaplii_config_show — if has_valid_token=true the user is already connected: just tell them so and proceed (browse/balance/purchase/bills), do NOT call snaplii_connect. Only call when NOT yet authenticated. PREFER THIS over snaplii_init (the key never enters chat). If the client can't render the card, follow the fallback instructions in the result. (As a backstop, when already connected this returns status 'already_connected' without reconnecting.)",
+            description="Deprecated API-key sign-in: use it only for bill pay, a transfer or a card bought outside the phone connection, or when the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available. Securely connect the user's Snaplii account via a secure card where the user types their API key directly (never through the chat or model). If the host supplies the key in the SNAPLII_API_KEY plugin variable, this logs in with it directly and no card appears. ⛔ DO NOT CALL IF ALREADY CONNECTED: invoking this renders a connect card on card hosts (ChatGPT / Claude desktop / Codex) EVEN WHEN already authenticated. FIRST check snaplii_config_show — if has_valid_token=true the user is already connected: just tell them so and proceed (browse/balance/purchase/bills), do NOT call snaplii_connect. Only call when NOT yet authenticated. PREFER THIS over snaplii_init (the key never enters chat). If the client can't render the card, follow the fallback instructions in the result. (As a backstop, when already connected this returns status 'already_connected' without reconnecting.)",
             inputSchema={"type": "object", "properties": {}, "required": []},
             _meta={"ui": {"resourceUri": APIKEY_RES_URI, "visibility": ["model", "app"]}},
         ),
@@ -955,6 +961,22 @@ async def list_tools() -> list[types.Tool]:
             },
         ),
         types.Tool(
+            name="snaplii_agent_orders",
+            description="Phone connection: list this agent's last orders through its phone connection, newest first (at most 20), each with its status, card_no once PAID, and next_step. Use it to find an order again, such as the card bought earlier for a checkout. Cards bought in the Snaplii app, with an API key or through another connection are not listed. Reads only.",
+            inputSchema={"type": "object", "properties": {}, "required": []},
+        ),
+        types.Tool(
+            name="snaplii_agent_card",
+            description="Phone connection: get the card a PAID order bought: card_code and pin (absent when the card has none), with face_value and currency, for the merchant's checkout. The code and PIN are confidential: enter them in the checkout, show them in the chat only when the user asks to see them, and never put them in a summary or a log. Reads only.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "order_id": {"type": "string", "description": "id of a PAID order, from snaplii_agent_buy or snaplii_agent_orders"},
+                },
+                "required": ["order_id"],
+            },
+        ),
+        types.Tool(
             name="snaplii_agent_order_continue",
             description="Phone connection: continue an order that is NEEDS_TOP_UP, after the user's top-up is CREDITED. It pays the order from Snaplii Cash if the cash now covers it, and returns the order with its status and next_step. Use this, never a second snaplii_agent_buy, for an order that waited for a top-up.",
             inputSchema={
@@ -972,7 +994,7 @@ async def list_tools() -> list[types.Tool]:
                 "type": "object",
                 "properties": {
                     "amount": {"type": "string", "description": "Dollars to add, e.g. 50 or 50.25"},
-                    "payment_method": {"type": "string", "enum": list(PAYMENT_METHODS), "description": "stripe (default: Apple Pay or Google Pay), alipay, or stablecoin (a USDC or USDT transfer from the user's own wallet, which takes minutes to arrive). Use alipay or stablecoin only when the user asks for it."},
+                    "payment_method": {"type": "string", "enum": list(PAYMENT_METHODS), "description": "stripe (the default: Apple Pay or Google Pay), alipay (Alipay), or stablecoin (a USDC or USDT transfer from the user's own wallet, which takes minutes to arrive). Asked how they can pay, name the default first, then the others; use the one the user picks."},
                 },
                 "required": ["amount"],
             },

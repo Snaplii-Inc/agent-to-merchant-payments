@@ -14,12 +14,12 @@ SCRIPT = ROOT / "scripts" / "sync_muse_auth_docs.py"
 # Every agent gets the same skill file, generated section included; scripts/build_skills.py
 # puts it there.
 SKILLS = (
-    "clawhub-publish/snaplii-cli.md",
-    "claude-plugin/skills/snaplii-cli/snaplii-cli.md",
-    "cursor-plugin/skills/snaplii-cli/snaplii-cli.md",
-    "clawhub-autopilot/snaplii-autopilot.md",
-    "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
-    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot.md",
+    "clawhub-publish/snaplii-cli_en.md",
+    "claude-plugin/skills/snaplii-cli/snaplii-cli_en.md",
+    "cursor-plugin/skills/snaplii-cli/snaplii-cli_en.md",
+    "clawhub-autopilot/snaplii-autopilot_en.md",
+    "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
+    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
 )
 
 
@@ -285,7 +285,7 @@ def test_agent_documents_do_not_carry_obsolete_dialog_acceptance_status(relative
 def test_downloaded_standalone_skill_is_checked_read_only(skill_artifacts, tmp_path):
     artifact = tmp_path / "downloaded" / "SKILL.md"
     artifact.parent.mkdir()
-    artifact.write_bytes((skill_artifacts / "clawhub-publish/snaplii-cli.md").read_bytes())
+    artifact.write_bytes((skill_artifacts / "clawhub-publish/snaplii-cli_en.md").read_bytes())
     assert run_sync("--check", "--skill", artifact).returncode == 0
     artifact.write_text(artifact.read_text().replace("--vault-auth", "--wrong-argument", 1))
     before = artifact.read_bytes()

@@ -15,7 +15,12 @@ from snaplii.output import print_json
 @click.option("--voucher-id", default=None, help="Specify a voucher ID to apply")
 @click.pass_context
 def quote_cmd(ctx, item_id, price, voucher, cashback, voucher_id):
-    """Get a price quote before purchasing. Nothing is charged.
+    """API-key quote (deprecated); use `snaplii agent buy`.
+
+    Nothing is charged.
+
+    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
+    outside the phone connection, or when the user asks for a key.
 
     Shows `brand_name` (the brand the item_id belongs to), `order_amount`,
     the `voucher` discount, `snaplii_cash_applied`, and `you_pay`: the amount

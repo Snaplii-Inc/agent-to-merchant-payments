@@ -50,8 +50,8 @@ LOCAL_ONLY = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii
 # is not in server._SERVER_INSTRUCTIONS, so nothing of it is exported.
 LOCAL_ONLY |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_agent_disconnect",
                "snaplii_agent_balance", "snaplii_agent_catalog", "snaplii_agent_buy", "snaplii_agent_order",
-               "snaplii_agent_order_continue", "snaplii_agent_top_up", "snaplii_agent_top_up_status",
-               "snaplii_agent_top_up_cancel"}
+               "snaplii_agent_order_continue", "snaplii_agent_orders", "snaplii_agent_card",
+               "snaplii_agent_top_up", "snaplii_agent_top_up_status", "snaplii_agent_top_up_cancel"}
 
 _POLL_LIMIT = "stop after two minutes without a final status and tell the user to check again later"
 

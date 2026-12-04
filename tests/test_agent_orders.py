@@ -1,4 +1,4 @@
-"""`snaplii agent balance / catalog / buy / order / top-up*`: buying and topping up with the phone connection."""
+"""`snaplii agent balance / catalog / buy / order / orders / card / top-up*`: buying and topping up with the phone connection."""
 import json
 
 import pytest
@@ -92,7 +92,7 @@ def test_order_shows_an_order(run, httpx_mock):
     ("NEEDS_TOP_UP", {"gap_cents": 5000},
      ["'snaplii agent top-up 50.00'", f"'snaplii agent order {ORDER_ID} --continue'", "Do not buy this again"]),
     ("PAYING", {}, [f"'snaplii agent order {ORDER_ID}'", "Do not order again"]),
-    ("PAID", {}, ["Snaplii app", "Never show the card's code or PIN"]),
+    ("PAID", {}, [f"'snaplii agent card {ORDER_ID}'", "Show a code or PIN in the chat only when the user asks"]),
     ("EXPIRED", {}, ["nothing was charged", "'snaplii agent buy' again without --key"]),
 ])
 def test_an_orders_next_step_names_cli_commands_never_the_gateways_api(run, httpx_mock, status, more, says):
@@ -497,3 +497,55 @@ def test_a_refused_top_up_says_why(run, httpx_mock, code):
     shown = refused.value.to_dict()  # what the CLI prints
     assert shown["code"] == code
     assert shown["error"] == "Refused for this reason."
+
+
+# Finding a card again: the orders this connection made, and the code of a PAID one's card.
+CARD = {"order_id": ORDER_ID, "card_no": "SIMCARD-1-1", "brand_id": "CB0000000000201", "face_value": "25",
+        "currency": "CAD", "card_code": "6006491234567890", "pin": "4321"}
+
+
+def test_orders_lists_this_connections_orders_with_where_each_card_is(run, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/orders", method="GET", json={"orders": [
+        order("PAID", card_no="SIMCARD-1-1"), order("NEEDS_TOP_UP", id="order-2", gap_cents=500)]})
+
+    printed = json.loads(run("agent", "orders").stdout)
+
+    assert httpx_mock.get_request().headers["Authorization"] == f"Bearer {AGENT_TOKEN}"
+    paid, waiting = printed["orders"]
+    assert paid["card_no"] == "SIMCARD-1-1" and paid["amount"] == "CA$25.00"
+    assert f"'snaplii agent card {ORDER_ID}'" in paid["next_step"]
+    assert "'snaplii agent order order-2 --continue'" in waiting["next_step"]
+    # The list says what it is and what it leaves out, in CLI commands, never the gateway's API.
+    assert "'snaplii agent card ORDER_ID'" in printed["next_step"] and "at most 20" in printed["next_step"]
+    assert "Cards bought in the Snaplii app, with an API key or through another connection are not listed" in \
+        printed["next_step"]
+    assert "/api/" not in json.dumps(printed)
+
+
+def test_orders_says_so_when_this_connection_bought_nothing_yet(run, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/orders", method="GET", json={"orders": []})
+
+    printed = json.loads(run("agent", "orders").stdout)
+
+    assert printed["orders"] == []
+    assert printed["next_step"].startswith("This agent has no orders through its phone connection yet.")
+
+
+def test_card_gives_a_paid_orders_code_for_the_checkout_and_keeps_it_out_of_the_chat(run, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/orders/{ORDER_ID}/card", method="GET", json=CARD)
+
+    printed = json.loads(run("agent", "card", ORDER_ID).stdout)
+
+    assert httpx_mock.get_request().headers["Authorization"] == f"Bearer {AGENT_TOKEN}"
+    assert printed["card_code"] == "6006491234567890" and printed["pin"] == "4321"
+    assert printed["next_step"].startswith("Enter card_code, and pin if there is one, in the merchant's checkout")
+    assert "show them only when the user asks to see them" in printed["next_step"]
+
+
+def test_card_of_an_order_that_is_not_paid_passes_the_gateways_refusal_on(run, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/orders/{ORDER_ID}/card", method="GET", status_code=409,
+                            json={"status": "error", "code": "order-not-paid", "message": "This order is not paid."})
+
+    with pytest.raises(GatewayApiError) as refused:
+        run("agent", "card", ORDER_ID)
+    assert refused.value.status_code == 409

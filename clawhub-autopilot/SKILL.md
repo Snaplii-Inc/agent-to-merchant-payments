@@ -5,4 +5,4 @@ description: "Place an order on a merchant or delivery website (Uber Eats, DoorD
 
 # Snaplii Autopilot
 
-**Before you do anything with this skill, read [snaplii-autopilot.md](snaplii-autopilot.md), the file beside this one.** It is the skill itself: what it needs, what the user agrees to and when, and the order of work from buying the card to placing the order. Every agent gets the same file. This file only leads to it, and adds what is particular to one agent.
+**Before you do anything with this skill, read it in the user's language, in a file beside this one: [snaplii-autopilot_cn.md](snaplii-autopilot_cn.md) when the user writes in Chinese, otherwise [snaplii-autopilot_en.md](snaplii-autopilot_en.md). If the Chinese file is not there, read the English one and answer in Chinese.** That file is the skill itself: what it needs, what the user agrees to and when, and the order of work from buying the card to placing the order. Every agent gets the same files. This file only leads to them, and adds what is particular to one agent.

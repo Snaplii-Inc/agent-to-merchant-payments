@@ -81,6 +81,11 @@ class CliCommands:
     def order_continue(self, order_id=None) -> str:
         return f"'snaplii agent order {order_id or 'ORDER_ID'} --continue'"
 
+    orders = "'snaplii agent orders'"
+
+    def card(self, order_id=None) -> str:
+        return f"'snaplii agent card {order_id or 'ORDER_ID'}'"
+
 
 class McpTools:
     """What the agent does next, as the MCP server's tools and their arguments."""
@@ -114,6 +119,11 @@ class McpTools:
 
     def order_continue(self, order_id=None) -> str:
         return f"snaplii_agent_order_continue with order_id {order_id or 'of that order'}"
+
+    orders = "snaplii_agent_orders"
+
+    def card(self, order_id=None) -> str:
+        return f"snaplii_agent_card with order_id {order_id or 'of that order'}"
 
 
 CLI_COMMANDS = CliCommands()
