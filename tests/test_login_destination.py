@@ -24,7 +24,8 @@ from snaplii.client import GatewayClient
 from snaplii.config_store import ConfigStore
 from snaplii.exceptions import ConfigError
 
-PROD = "https://aipayment.snaplii.com"
+PROD = "https://ai.snaplii.com"
+FORMER_PROD = "https://aipayment.snaplii.com"
 STAGING = "https://aipay.stage.snaplii.com"
 
 
@@ -46,9 +47,11 @@ def _no_network(client):
 
 # ── which gateways may receive a key ──────────────────────────────────────────
 
-@pytest.mark.parametrize("base_url", [PROD, PROD + "/", STAGING, STAGING + "/gw", "HTTPS://AIPAY.STAGE.SNAPLII.COM"])
+@pytest.mark.parametrize("base_url", [PROD, PROD + "/", FORMER_PROD, STAGING, STAGING + "/gw",
+                                      "HTTPS://AIPAY.STAGE.SNAPLII.COM"])
 def test_snaplii_gateways_are_allowed(base_url):
-    assert auth.require_login_origin(base_url) in (PROD, STAGING)
+    # Production answers under its current name and its former one.
+    assert auth.require_login_origin(base_url) in (PROD, FORMER_PROD, STAGING)
 
 
 @pytest.mark.parametrize("base_url", [
@@ -59,6 +62,10 @@ def test_snaplii_gateways_are_allowed(base_url):
     "https://evil.aipayment.snaplii.com",
     "https://aipayment.snaplii.com:444",
     "http://aipayment.snaplii.com",
+    "https://ai.snaplii.com.evil.example",
+    "https://evil.ai.snaplii.com",
+    "https://ai.snaplii.com:444",
+    "http://ai.snaplii.com",
 ])
 def test_other_gateways_are_refused(base_url):
     with pytest.raises(ConfigError) as exc:
@@ -233,7 +240,7 @@ def test_elicit_message_names_the_page_host(monkeypatch):
     monkeypatch.setattr(server, "_elicit_url", lambda: PROD + "/connect")
     monkeypatch.setattr(server, "app", App())
     asyncio.run(server.call_tool("snaplii_connect", {}))
-    assert "aipayment.snaplii.com" in captured["message"]
+    assert "ai.snaplii.com" in captured["message"]
 
 
 # ── a session saved without its gateway is not reused ────────────────────────

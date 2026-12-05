@@ -24,7 +24,6 @@ from snaplii.output import print_error, print_json
 from snaplii.version_check import check_for_update, check_now, installed_in_this_environment
 
 _VERSION = pkg_version("snaplii-cli")
-_DEFAULT_BASE_URL = "https://aipayment.snaplii.com"
 # Local setup and repair commands: they run without a gateway client, and they
 # stay available in Instinct, where everything else goes through MCP.
 _LOCAL_COMMANDS = ("config", "help", "update")
@@ -70,7 +69,7 @@ def main(ctx, base_url):
                 next_action=auth.build_auth_action("mcp_required", host="instinct"))
         # Repair commands must run even when the stored configuration is
         # unreadable or holds an invalid gateway URL.
-        ctx.obj["client"] = GatewayClient(base_url or store.get("base_url", _DEFAULT_BASE_URL), store)
+        ctx.obj["client"] = GatewayClient(base_url or store.get("base_url", auth.DEFAULT_ORIGIN), store)
 
     # Human-terminal notices only: machine consumers need one JSON document on
     # stderr when authentication fails, with no notice or background cache write.

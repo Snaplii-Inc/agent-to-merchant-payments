@@ -33,6 +33,7 @@ from snaplii.exceptions import AmountValidationError, AuthError, ConnectError, I
 from snaplii.commands import agent_connection
 from snaplii.commands.agent_connection import MCP_TOOLS
 from snaplii.commands.agent_orders import ConnectedAgent, ORDER_POLL_INTERVAL_SECONDS, ORDER_STATUSES_TO_POLL, PAYMENT_METHODS
+from snaplii.commands.agent_payments import BillsAndTransfers
 from snaplii.commands.transfer import decorate_transfer
 from snaplii.cards import APIKEY_CARD_HTML, APIKEY_RES_URI, MCP_APP_MIME
 
@@ -60,7 +61,7 @@ RULES: never show internal IDs (brandId/templateId/cardNo); for delivery prefer 
 
 # Kept out of _SERVER_INSTRUCTIONS, which scripts/export_remote_tools.py turns into the remote
 # server's instructions: the remote server has no snaplii_agent_* tools.
-_PHONE_CONNECTION_INSTRUCTIONS = """PHONE CONNECTION: the snaplii_agent_* tools use a second connection that needs no API key: the user approves it on their phone. When the user is not connected at all, connect this way first. snaplii_agent_connect with your agent name and the user's mobile number texts them a sign-in link and returns a match_code; tell the user that code, because the text does not contain it. They open the link and type the code to approve, and a phone with no Snaplii account signs up the same way. Then call snaplii_agent_connect again without the phone to wait for them. Once connected: snaplii_agent_balance shows their Snaplii Cash and what is left of this agent's daily limit; snaplii_agent_catalog and snaplii_agent_buy buy a gift card under that limit; snaplii_agent_top_up asks the user to add funds on a pay link texted to them (Apple Pay or Google Pay by default, Alipay, or USDC/USDT; asked how they can pay, name the default first, then the others), so a short balance needs no trip to the app. Each result's next_step says what to do next. snaplii_agent_orders lists this agent's last orders, and snaplii_agent_card gives a PAID order's card code for the merchant's checkout. Bill payments, transfers and cards bought outside this connection (in the app or with a key) are not in it: they need the API-key tools (snaplii_connect). API-key sign-in is deprecated: connect with snaplii_agent_connect first, and use snaplii_connect only for bill pay, a transfer or a card bought outside the phone connection, or when the user asks for a key. An API-key session that is already set up is no reason to use it for anything else. The two connections are separate: the snaplii_agent_* tools never use the API key, and the other tools never use the phone connection."""
+_PHONE_CONNECTION_INSTRUCTIONS = """PHONE CONNECTION: the snaplii_agent_* tools use a second connection that needs no API key: the user approves it on their phone. When the user is not connected at all, connect this way first. snaplii_agent_connect with your agent name and the user's mobile number texts them a sign-in link and returns a match_code; tell the user that code, because the text does not contain it. They open the link and type the code to approve, and a phone with no Snaplii account signs up the same way. Then call snaplii_agent_connect again without the phone to wait for them. Once connected: snaplii_agent_balance shows their Snaplii Cash and what is left of this agent's daily limit; snaplii_agent_catalog and snaplii_agent_buy buy a gift card under that limit; snaplii_agent_top_up asks the user to add funds on a pay link texted to them (Apple Pay or Google Pay by default, Alipay, or USDC/USDT; asked how they can pay, name the default first, then the others), so a short balance needs no trip to the app. Each result's next_step says what to do next. snaplii_agent_orders lists this agent's last orders, and snaplii_agent_card gives a PAID order's card code for the merchant's checkout. The snaplii_agent_billpay_* tools pay a bill and the snaplii_agent_transfer_* tools send Snaplii Cash to a phone number through this connection, with the arguments of the API-key tools of the same name without agent_: a bill payment cannot be undone, and a transfer stays cancellable for about 5 minutes, then sends itself. Both count toward this agent's daily limit, while available_today in snaplii_agent_balance is what is left for gift cards only. The user sets in the Snaplii app (AI connections) what this connection may pay; a refusal's message says what to change there. Cards bought outside this connection (in the app or with a key) are not in it: they need the API-key tools (snaplii_connect). API-key sign-in is deprecated: connect with snaplii_agent_connect first, and use snaplii_connect only for a card bought outside the phone connection, or when the user asks for a key. An API-key session that is already set up is no reason to use it for anything else. The two connections are separate: the snaplii_agent_* tools never use the API key, and the other tools never use the phone connection."""
 
 
 def _server_instructions() -> str:
@@ -82,7 +83,6 @@ def _package_version() -> str | None:
 app = Server("snaplii", version=_package_version(), instructions=_server_instructions(),
              website_url="https://www.snaplii.com/a2m/")
 
-_DEFAULT_BASE_URL = "https://aipayment.snaplii.com"
 
 # After the user accepts URL-mode elicitation, poll the gateway for the token the
 # hosted /connect page parked under our eid (up to ~30s of patience).
@@ -103,7 +103,7 @@ def _base_url() -> str:
     """Resolve the gateway base URL: env SNAPLII_BASE_URL (handy for pointing at a
     local/staging gateway), else config `base_url`, else the production default."""
     import os
-    return os.environ.get("SNAPLII_BASE_URL") or ConfigStore().get("base_url", _DEFAULT_BASE_URL)
+    return os.environ.get("SNAPLII_BASE_URL") or ConfigStore().get("base_url", auth.DEFAULT_ORIGIN)
 
 
 def _env_api_key() -> str | None:
@@ -250,6 +250,50 @@ async def _agent_order_once_paid(agent: ConnectedAgent, order: dict) -> dict:
     return agent.order_to_show(order)
 
 
+_AGENT_BILL_AND_TRANSFER_TOOL_PREFIXES = ("snaplii_agent_billpay_", "snaplii_agent_transfer_")
+
+
+def _call_agent_bill_or_transfer_tool(name: str, arguments: dict) -> dict:
+    """A bill pay or transfer tool of the phone connection: one request, answered with the gateway's
+    JSON. The arguments are those of the API-key tool of the same name without `agent_`."""
+    client, store = _client_and_store()
+    agent = BillsAndTransfers(client, store, MCP_TOOLS)
+    if name == "snaplii_agent_billpay_payees":
+        return agent.bill_payees()
+    if name == "snaplii_agent_billpay_detail":
+        return agent.bill_payee(arguments["payee_code"])
+    if name == "snaplii_agent_billpay_history":
+        return agent.bill_history(arguments["payee_code"])
+    if name == "snaplii_agent_billpay_save":
+        return agent.save_bill(
+            arguments["payee_code"], arguments["first_name"], arguments["last_name"], arguments["amount"],
+            arguments["account"], phone=arguments.get("phone"), email=arguments.get("email"),
+            remark=arguments.get("remark"))
+    if name == "snaplii_agent_billpay_vouchers":
+        return agent.bill_vouchers(arguments["pay_code"], arguments["price"])
+    if name == "snaplii_agent_billpay_quote":
+        return agent.quote_bill(arguments["pay_code"], arguments["price"], arguments.get("voucher_id"))
+    if name == "snaplii_agent_billpay_pay":
+        return agent.pay_bill(arguments["pay_code"], arguments["price"], arguments.get("voucher_id"))
+    if name == "snaplii_agent_billpay_result":
+        return agent.bill_payment(arguments["payment_no"])
+    if name == "snaplii_agent_transfer_create":
+        # The key reaches the agent with every answer, and with a lost one in the error
+        # create_transfer raises: it is the only way to ask again without sending the money twice.
+        key = arguments.get("idempotency_key") or uuid.uuid4().hex
+        return {"idempotency_key": key,
+                **agent.create_transfer(arguments["to_phone"], arguments["amount"], arguments.get("remark"), key)}
+    if name == "snaplii_agent_transfer_cancel":
+        return agent.cancel_transfer(arguments["order_no"])
+    if name == "snaplii_agent_transfer_finish":
+        return agent.finish_transfer(arguments["order_no"])
+    if name == "snaplii_agent_transfer_status":
+        return agent.transfer(arguments["order_no"])
+    if name == "snaplii_agent_transfer_list":
+        return agent.transfers(arguments.get("status"), arguments.get("page", 1), arguments.get("page_size", 20))
+    return {"error": "unknown_tool", "message": f"Unknown tool: {name}"}
+
+
 async def _call_agent_tool(name: str, arguments: dict) -> dict:
     if auth.detect_instinct():
         return {"error": "not_available_in_instinct",
@@ -262,6 +306,8 @@ async def _call_agent_tool(name: str, arguments: dict) -> dict:
         return agent_connection.disconnect(*_client_and_store(), MCP_TOOLS)
     if name == "snaplii_agent_buy":
         return await _agent_buy(arguments)
+    if name.startswith(_AGENT_BILL_AND_TRANSFER_TOOL_PREFIXES):
+        return _call_agent_bill_or_transfer_tool(name, arguments)
     agent = _connected_agent()
     if name == "snaplii_agent_balance":
         return agent.balance()
@@ -596,6 +642,20 @@ TOOL_ANNOTATIONS: dict[str, types.ToolAnnotations] = {
     "snaplii_agent_top_up": _hints("Ask the user to top up Snaplii Cash"),
     "snaplii_agent_top_up_status": _hints("Get top-up status", read_only=True),
     "snaplii_agent_top_up_cancel": _hints("Cancel an unpaid top-up", destructive=True, idempotent=True),
+    # Bill pay and transfers with the phone connection: the hints of the API-key tools.
+    "snaplii_agent_billpay_payees": _hints("List bill payees by phone connection", read_only=True),
+    "snaplii_agent_billpay_detail": _hints("Get a bill payee by phone connection", read_only=True),
+    "snaplii_agent_billpay_history": _hints("Get a saved bill by phone connection", read_only=True),
+    "snaplii_agent_billpay_save": _hints("Save a bill by phone connection"),
+    "snaplii_agent_billpay_vouchers": _hints("List bill vouchers by phone connection", read_only=True),
+    "snaplii_agent_billpay_quote": _hints("Quote a bill by phone connection", read_only=True),
+    "snaplii_agent_billpay_pay": _hints("Pay a bill under the agent's limit", destructive=True),
+    "snaplii_agent_billpay_result": _hints("Get a bill payment by phone connection", read_only=True),
+    "snaplii_agent_transfer_create": _hints("Send money under the agent's limit", destructive=True),
+    "snaplii_agent_transfer_cancel": _hints("Cancel a transfer by phone connection", destructive=True, idempotent=True),
+    "snaplii_agent_transfer_finish": _hints("Send a transfer now by phone connection", destructive=True, idempotent=True),
+    "snaplii_agent_transfer_status": _hints("Get a transfer by phone connection", read_only=True),
+    "snaplii_agent_transfer_list": _hints("List transfers by phone connection", read_only=True),
 }
 
 
@@ -609,7 +669,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_init",
-            description="Deprecated API-key sign-in: use it only for bill pay, a transfer or a card bought outside the phone connection, or when the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available. Authenticate with the user's Snaplii API key — FALLBACK path. PREFER snaplii_connect, which opens a secure card so the key never enters the chat/model context. Use snaplii_init when the client has neither a card nor a page and the user chooses to paste the key; the key then passes through the model context once. The key is scoped and revocable (its hard per-key daily limit set in the app only covers gift cards; bill payments are not subject to it, and transfers have a separate rolling 24-hour limit), spends only prepaid Snaplii Cash, and is exchanged for a session token, never stored on disk. Don't echo the raw key back in chat.",
+            description="Deprecated API-key sign-in: use it only for a card bought outside the phone connection, or when the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available. Authenticate with the user's Snaplii API key — FALLBACK path. PREFER snaplii_connect, which opens a secure card so the key never enters the chat/model context. Use snaplii_init when the client has neither a card nor a page and the user chooses to paste the key; the key then passes through the model context once. The key is scoped and revocable (its hard per-key daily limit set in the app only covers gift cards; bill payments are not subject to it, and transfers have a separate rolling 24-hour limit), spends only prepaid Snaplii Cash, and is exchanged for a session token, never stored on disk. Don't echo the raw key back in chat.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -621,7 +681,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_connect",
-            description="Deprecated API-key sign-in: use it only for bill pay, a transfer or a card bought outside the phone connection, or when the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available. Securely connect the user's Snaplii account via a secure card where the user types their API key directly (never through the chat or model). If the host supplies the key in the SNAPLII_API_KEY plugin variable, this logs in with it directly and no card appears. ⛔ DO NOT CALL IF ALREADY CONNECTED: invoking this renders a connect card on card hosts (ChatGPT / Claude desktop / Codex) EVEN WHEN already authenticated. FIRST check snaplii_config_show — if has_valid_token=true the user is already connected: just tell them so and proceed (browse/balance/purchase/bills), do NOT call snaplii_connect. Only call when NOT yet authenticated. PREFER THIS over snaplii_init (the key never enters chat). If the client can't render the card, follow the fallback instructions in the result. (As a backstop, when already connected this returns status 'already_connected' without reconnecting.)",
+            description="Deprecated API-key sign-in: use it only for a card bought outside the phone connection, or when the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available. Securely connect the user's Snaplii account via a secure card where the user types their API key directly (never through the chat or model). If the host supplies the key in the SNAPLII_API_KEY plugin variable, this logs in with it directly and no card appears. ⛔ DO NOT CALL IF ALREADY CONNECTED: invoking this renders a connect card on card hosts (ChatGPT / Claude desktop / Codex) EVEN WHEN already authenticated. FIRST check snaplii_config_show — if has_valid_token=true the user is already connected: just tell them so and proceed (browse/balance/purchase/bills), do NOT call snaplii_connect. Only call when NOT yet authenticated. PREFER THIS over snaplii_init (the key never enters chat). If the client can't render the card, follow the fallback instructions in the result. (As a backstop, when already connected this returns status 'already_connected' without reconnecting.)",
             inputSchema={"type": "object", "properties": {}, "required": []},
             _meta={"ui": {"resourceUri": APIKEY_RES_URI, "visibility": ["model", "app"]}},
         ),
@@ -1019,6 +1079,161 @@ async def list_tools() -> list[types.Tool]:
                     "top_up_id": {"type": "string", "description": "id of the top-up, from snaplii_agent_top_up"},
                 },
                 "required": ["top_up_id"],
+            },
+        ),
+        # Bill pay and transfers with the phone connection: one tool for each `snaplii agent billpay`
+        # and `snaplii agent transfer` command, with the arguments of the API-key tools above.
+        types.Tool(
+            name="snaplii_agent_billpay_payees",
+            description="Phone connection: list the billers a bill can be paid to (utilities, telecoms and others), each with the payee code the other snaplii_agent_billpay_* tools take. The tools go in this order: payees, detail, save, vouchers (optional), quote, pay, result. Reads only.",
+            inputSchema={"type": "object", "properties": {}, "required": []},
+        ),
+        types.Tool(
+            name="snaplii_agent_billpay_detail",
+            description="Phone connection: one biller's details and the rule its account number has to match (accountRegex). Check the user's account number against it before snaplii_agent_billpay_save. Reads only.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "payee_code": {"type": "string", "description": "Payee code from snaplii_agent_billpay_payees (e.g. ROGERS, HYDRO_ONE)"},
+                },
+                "required": ["payee_code"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_billpay_history",
+            description="Phone connection: the bill details saved earlier for a biller (the payer's name and the account), to reuse in snaplii_agent_billpay_save. It is not a list of what was paid. Reads only.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "payee_code": {"type": "string", "description": "Payee code"},
+                },
+                "required": ["payee_code"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_billpay_save",
+            description="Phone connection: save a bill's details. Nothing is paid yet. The payCode in the result is what snaplii_agent_billpay_vouchers, snaplii_agent_billpay_quote and snaplii_agent_billpay_pay take.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "payee_code": {"type": "string", "description": "Payee code"},
+                    "first_name": {"type": "string", "description": "Payer first name"},
+                    "last_name": {"type": "string", "description": "Payer last name"},
+                    "amount": {"type": "string", "description": "Payment amount"},
+                    "account": {"type": "string", "description": "Account number at the biller"},
+                    "phone": {"type": "string", "description": "Payer phone (optional)"},
+                    "email": {"type": "string", "description": "Payer email (optional)"},
+                    "remark": {"type": "string", "description": "Memo (optional)"},
+                },
+                "required": ["payee_code", "first_name", "last_name", "amount", "account"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_billpay_vouchers",
+            description="Phone connection: list the vouchers that can be applied to a saved bill. Pass one voucher's ID as voucher_id to snaplii_agent_billpay_quote and snaplii_agent_billpay_pay. Reads only.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "pay_code": {"type": "string", "description": "payCode from snaplii_agent_billpay_save"},
+                    "price": {"type": "string", "description": "Bill amount"},
+                },
+                "required": ["pay_code", "price"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_billpay_quote",
+            description="Phone connection: quote a saved bill before paying it. Nothing is charged. The result shows the voucher, the Snaplii Cash applied and you_pay, the amount still uncovered. When you_pay is above 0, Snaplii Cash does not cover the bill and snaplii_agent_billpay_pay cannot pay it: ask the user for a top-up with snaplii_agent_top_up first.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "pay_code": {"type": "string", "description": "payCode from snaplii_agent_billpay_save"},
+                    "price": {"type": "string", "description": "Bill amount"},
+                    "voucher_id": {"type": "string", "description": "Specific voucher ID (optional)"},
+                },
+                "required": ["pay_code", "price"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_billpay_pay",
+            description="Phone connection: pay a saved bill from the user's Snaplii Cash. It charges as soon as it runs and counts toward this agent's daily limit. Once sent, a bill payment cannot be undone, and one sent to the wrong biller or account cannot be recovered. Read the answer: `result` says the bill is paid, `warning` that it is not (Snaplii Cash did not cover it), `error` that Snaplii refused it and nothing was charged, and outcome: indeterminate that it may be paid. After an answer that is unclear or missing, never pay the bill again: with a paymentNo, check it with snaplii_agent_billpay_result; with none, ask the user to check the bill in the Snaplii app and stop. snaplii_agent_billpay_history cannot tell whether a payment went through. A refusal with code refused means the connection's settings in the Snaplii app do not allow it; its message says what the user changes there.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "pay_code": {"type": "string", "description": "payCode from snaplii_agent_billpay_save"},
+                    "price": {"type": "string", "description": "Bill amount"},
+                    "voucher_id": {"type": "string", "description": "Specific voucher ID (optional)"},
+                },
+                "required": ["pay_code", "price"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_billpay_result",
+            description="Phone connection: show a bill payment as it is now, by the paymentNo that snaplii_agent_billpay_pay returned. After a payment whose answer was unclear, check here before anything else. While it is still processing, wait a few seconds and check again. Reads only: it never pays.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "payment_no": {"type": "string", "description": "paymentNo from snaplii_agent_billpay_pay"},
+                },
+                "required": ["payment_no"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_transfer_create",
+            description="Phone connection: send Snaplii Cash from the user's balance to a phone number. The transfer stays cancellable until auto_finish_at (about 5 minutes), then sends itself, and it counts toward this agent's daily limit. Tell the user the amount, the masked recipient (to_phone_masked) and the time until which it can be cancelled. If the user gave no phone number, ask for it. The result carries the idempotency_key this call used. A status of CREATING, or an answer that did not arrive, means the outcome is not known: call this again with the identical arguments and that idempotency_key, never a new one (a new key can send the money twice), or find the transfer with snaplii_agent_transfer_list. A cross_currency_notice in the result means the recipient receives another amount and currency: show it to the user, who keeps or cancels the transfer. snaplii_agent_transfer_finish is only for a user who asks to send now.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "to_phone": {"type": "string", "description": "Recipient's phone number, any format"},
+                    "amount": {"type": "string", "description": 'Amount to send as a string, e.g. "12.50" (minimum 1.00)'},
+                    "remark": {"type": "string", "description": "Optional note to the recipient (max 200 characters)"},
+                    "idempotency_key": {"type": "string", "description": "ONLY to retry the identical request: the idempotency_key the earlier call returned. Omit for a new transfer."},
+                },
+                "required": ["to_phone", "amount"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_transfer_cancel",
+            description="Phone connection: cancel a PENDING transfer (allowed until auto_finish_at). Returns CANCELLED, or CANCELLING when Snaplii has not confirmed it yet: then check snaplii_agent_transfer_status.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "order_no": {"type": "string", "description": "order_no from snaplii_agent_transfer_create"},
+                },
+                "required": ["order_no"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_transfer_finish",
+            description="Phone connection: send a PENDING transfer now instead of waiting for auto_finish_at. Only for a user who asks to send it immediately: it ends the time in which the transfer can be cancelled, and a settled transfer cannot be undone. Settlement runs in the background (about 15 seconds): check snaplii_agent_transfer_status until FINISHED or FAILED.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "order_no": {"type": "string", "description": "order_no from snaplii_agent_transfer_create"},
+                },
+                "required": ["order_no"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_transfer_status",
+            description="Phone connection: show one transfer as it is now. It asks once: check every few seconds while PENDING, FINISHING or CANCELLING, and stop at FINISHED (sent), CANCELLED or FAILED (tell the user its fail_message). Reads only.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "order_no": {"type": "string", "description": "order_no from snaplii_agent_transfer_create"},
+                },
+                "required": ["order_no"],
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_transfer_list",
+            description="Phone connection: list the transfers made through this phone connection, newest first, with an optional comma-separated status filter (e.g. PENDING,FINISHED). Use it to find a transfer again, such as one whose create answer did not arrive. Reads only.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "status": {"type": "string", "description": "Comma-separated status filter (optional)"},
+                    "page": {"type": "integer", "description": "1-based page (default 1)"},
+                    "page_size": {"type": "integer", "description": "Rows per page, 1-100 (default 20)"},
+                },
             },
         ),
     ]

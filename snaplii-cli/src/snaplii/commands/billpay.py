@@ -7,14 +7,13 @@ from snaplii.output import print_json
 @click.group("billpay")
 @click.pass_context
 def billpay_group(ctx):
-    """Bill Pay — pay utility bills, telecoms, and more, from Snaplii Cash.
+    """Bill Pay with an API key — pay utility bills, telecoms, and more, from Snaplii Cash.
 
     In this order: payees → detail → save → vouchers (optional) → quote →
     pay → result. 'save' returns the payCode that 'vouchers', 'quote' and
     'pay' take. Once sent, a bill payment cannot be undone.
-    Needs an API key, because the phone connection has no bill pay.
-    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
-    outside the phone connection, or when the user asks for a key.
+    With the phone connection, which needs no API key, the same commands are
+    `snaplii agent billpay ...`.
     More: snaplii help bill
     """
     pass

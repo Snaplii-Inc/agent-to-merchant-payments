@@ -105,7 +105,7 @@ def test_skill_text_never_carries_a_machine_path(monkeypatch):
     monkeypatch.setattr(auth, "cli_executable", lambda: "/home/someone/.snaplii-env/bin/snaplii")
     block = auth.render_auth_skill_block()
     assert "/home/someone" not in block
-    assert "snaplii --base-url https://aipayment.snaplii.com init --vault-auth" in block
+    assert "snaplii --base-url https://ai.snaplii.com init --vault-auth" in block
 
 
 def test_readme_says_relayed_argv_may_be_an_absolute_path():

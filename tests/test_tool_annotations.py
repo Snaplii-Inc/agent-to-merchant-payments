@@ -12,6 +12,9 @@ READ_ONLY = {
     "snaplii_billpay_result", "snaplii_transfer_status", "snaplii_transfer_list",
     "snaplii_agent_connection", "snaplii_agent_balance", "snaplii_agent_catalog",
     "snaplii_agent_order", "snaplii_agent_orders", "snaplii_agent_card", "snaplii_agent_top_up_status",
+    "snaplii_agent_billpay_payees", "snaplii_agent_billpay_detail", "snaplii_agent_billpay_history",
+    "snaplii_agent_billpay_vouchers", "snaplii_agent_billpay_quote", "snaplii_agent_billpay_result",
+    "snaplii_agent_transfer_status", "snaplii_agent_transfer_list",
 }
 # Tools that move money or undo a pending money movement, and the one that ends the phone
 # connection, which only the user's approval of a new sign-in brings back.
@@ -20,16 +23,18 @@ DESTRUCTIVE = {
     "snaplii_transfer_finish", "snaplii_transfer_cancel",
     "snaplii_agent_buy", "snaplii_agent_order_continue", "snaplii_agent_top_up_cancel",
     "snaplii_agent_disconnect",
+    "snaplii_agent_billpay_pay", "snaplii_agent_transfer_create", "snaplii_agent_transfer_finish",
+    "snaplii_agent_transfer_cancel",
 }
 # Tools that change state but cannot lose anything: sign-in, saving a bill draft, and asking
 # the user for a top-up, which moves no money until the user pays.
 ADDITIVE = {"snaplii_init", "snaplii_connect", "snaplii_submit_api_key", "snaplii_billpay_save",
-            "snaplii_agent_connect", "snaplii_agent_top_up"}
+            "snaplii_agent_connect", "snaplii_agent_top_up", "snaplii_agent_billpay_save"}
 # A repeat changes nothing: connect returns already_connected, and a cancelled or
 # finished transfer stays so, as a cancelled top-up does. A fresh sign-in replaces the
 # session, so it is not here; nor is snaplii_agent_connect, which texts the user each time.
 IDEMPOTENT = {"snaplii_connect", "snaplii_transfer_cancel", "snaplii_transfer_finish",
-              "snaplii_agent_top_up_cancel"}
+              "snaplii_agent_top_up_cancel", "snaplii_agent_transfer_cancel", "snaplii_agent_transfer_finish"}
 
 
 def _tools():

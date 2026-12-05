@@ -47,7 +47,7 @@ def transport(request):
 
 def secure_exchange(opener, request, timeout):
     assert operation == "init", "protected commands must not exchange tokens implicitly"
-    assert request.full_url == auth.DEFAULT_ORIGIN + "/v2/auth/token"
+    assert request.full_url == auth.MUSE_CREDENTIAL_ORIGIN + "/v2/auth/token"
     assert list(json.loads(request.data)) == ["agent_id"]
     counts["auth"] += 1
     response = io.BytesIO(b'{"access_token":"synthetic-process-token","expires_in":604800,"country":"CA"}')

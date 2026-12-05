@@ -12,8 +12,8 @@ def giftcard_group(ctx):
     'list' shows no codes. 'detail' returns a card's code and PIN, which are
     confidential. Needs an API key: the phone connection lists only the cards this agent
     bought ('snaplii agent orders', 'snaplii agent card').
-    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
-    outside the phone connection, or when the user asks for a key.
+    API-key sign-in is deprecated: use it only for cards bought outside the phone
+    connection, or when the user asks for a key.
     More: snaplii help cards
     """
     pass

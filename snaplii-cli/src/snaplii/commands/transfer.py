@@ -65,13 +65,13 @@ def decorate_transfer(resp):
 
 @click.group("transfer")
 def transfer_group():
-    """P2P transfers — send Snaplii Cash to a phone number.
+    """P2P transfers with an API key — send Snaplii Cash to a phone number.
 
     A new transfer stays cancellable until auto_finish_at (~5 minutes), then
     the gateway sends it automatically. 'finish' sends it immediately.
-    The API key's scope must include P2P or ALL: the phone connection has no transfers.
-    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
-    outside the phone connection, or when the user asks for a key.
+    The API key's scope must include P2P or ALL.
+    With the phone connection, which needs no API key, the same commands are
+    `snaplii agent transfer ...`.
     More: snaplii help send
     """
 

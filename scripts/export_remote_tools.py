@@ -52,6 +52,12 @@ LOCAL_ONLY |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_age
                "snaplii_agent_balance", "snaplii_agent_catalog", "snaplii_agent_buy", "snaplii_agent_order",
                "snaplii_agent_order_continue", "snaplii_agent_orders", "snaplii_agent_card",
                "snaplii_agent_top_up", "snaplii_agent_top_up_status", "snaplii_agent_top_up_cancel"}
+# Its bill pay and transfer tools too: a remote client has snaplii_billpay_* and snaplii_transfer_*.
+LOCAL_ONLY |= {"snaplii_agent_billpay_payees", "snaplii_agent_billpay_detail", "snaplii_agent_billpay_history",
+               "snaplii_agent_billpay_save", "snaplii_agent_billpay_vouchers", "snaplii_agent_billpay_quote",
+               "snaplii_agent_billpay_pay", "snaplii_agent_billpay_result", "snaplii_agent_transfer_create",
+               "snaplii_agent_transfer_cancel", "snaplii_agent_transfer_finish", "snaplii_agent_transfer_status",
+               "snaplii_agent_transfer_list"}
 
 _POLL_LIMIT = "stop after two minutes without a final status and tell the user to check again later"
 

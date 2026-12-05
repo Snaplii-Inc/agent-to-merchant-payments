@@ -2,6 +2,8 @@
 import asyncio
 import json
 
+import click
+import httpx
 import pytest
 
 import server
@@ -24,9 +26,19 @@ ORDER_ID = "0b7e2c1a-5d0f-4f5e-9a55-2f6f3f0c9d11"
 TOP_UP_ID = "7c1d9a44-0f5e-4d1b-8a3e-5b0f2a6c9e10"
 ITEM = "CB0000000000201-CT0002010000025"
 
+def commands_under(group, path=()):
+    """Every command of `group`, by its words: ("billpay", "pay") is `snaplii agent billpay pay`."""
+    for name, command in group.commands.items():
+        if isinstance(command, click.Group):
+            yield from commands_under(command, path + (name,))
+        else:
+            yield path + (name,)
+
+
 # The tool of each `snaplii agent` command. `order --continue` has a tool of its own, so a host
 # can ask the user before a call that may pay and not before one that only reads.
-TOOL_OF_COMMAND = {name: "snaplii_agent_" + name.replace("-", "_") for name in agent_group.commands}
+TOOL_OF_COMMAND = {" ".join(words): "snaplii_agent_" + "_".join(words).replace("-", "_")
+                   for words in commands_under(agent_group)}
 EXTRA_TOOLS = {"snaplii_agent_order_continue"}
 
 
@@ -475,14 +487,15 @@ def test_top_up_cancel_takes_back_an_unpaid_top_up(connected_config, httpx_mock)
     assert httpx_mock.get_request().method == "DELETE"
 
 
-# The API key is deprecated (2026-12-03): the local server says so where only it is read.
+# The API key is deprecated (2026-12-03): the local server says so where only it is read. Since the
+# phone connection pays bills and sends money (2026-12-04), neither is a reason for a key.
 DEPRECATED_KEY = ("API-key sign-in is deprecated: connect with snaplii_agent_connect first, and use snaplii_connect "
-                  "only for bill pay, a transfer or a card bought outside the phone connection, or when the user "
-                  "asks for a key.")
+                  "only for a card bought outside the phone connection, or when the user asks for a key.")
 
 
 def test_the_server_instructions_call_the_api_key_deprecated():
     assert DEPRECATED_KEY in server._PHONE_CONNECTION_INSTRUCTIONS
+    assert "bill pay, a transfer" not in server._PHONE_CONNECTION_INSTRUCTIONS
     # The general instructions are also the remote server's, which has no phone connection.
     assert "deprecated" not in server._SERVER_INSTRUCTIONS
 
@@ -490,8 +503,8 @@ def test_the_server_instructions_call_the_api_key_deprecated():
 @pytest.mark.parametrize("name", ["snaplii_connect", "snaplii_init"])
 def test_the_api_key_sign_in_tools_say_they_are_deprecated(name):
     assert tools()[name].description.startswith(
-        "Deprecated API-key sign-in: use it only for bill pay, a transfer or a card bought outside the phone "
-        "connection, or when the user asks for a key; otherwise connect with snaplii_agent_connect where that tool is available.")
+        "Deprecated API-key sign-in: use it only for a card bought outside the phone connection, or when the user "
+        "asks for a key; otherwise connect with snaplii_agent_connect where that tool is available.")
 
 
 def test_a_top_up_names_every_payment_method_with_the_default_first():
@@ -528,3 +541,154 @@ def test_card_gives_a_paid_orders_code_for_the_checkout(connected_config, httpx_
     # Both are the local server's: the remote one has no phone connection.
     assert "snaplii_agent_orders lists this agent's last orders, and snaplii_agent_card gives a PAID order's card " \
         "code" in server._PHONE_CONNECTION_INSTRUCTIONS
+
+
+# --- bill pay and transfers: the API-key tools' arguments, sent through the phone connection ------
+
+PAYMENT_NO = "PSP20261204000077"
+ORDER_NO = "ZZ20261204000001"
+KEY = "0123456789abcdef0123456789abcdef"
+BILL = {"payee_code": "PE01015", "first_name": "Alex", "last_name": "Chen", "amount": "75.25",
+        "account": "1234567890"}
+
+
+def test_the_instructions_say_the_phone_connection_pays_bills_and_sends_money():
+    told = server._PHONE_CONNECTION_INSTRUCTIONS
+    for fact in ("snaplii_agent_billpay_*", "snaplii_agent_transfer_*", "cannot be undone", "about 5 minutes",
+                 "count toward this agent's daily limit", "for gift cards only"):
+        assert fact in told, fact
+
+
+@pytest.mark.parametrize("family", ["billpay", "transfer"])
+def test_a_phone_connection_tool_takes_the_arguments_of_its_api_key_tool(family):
+    listed = tools()
+    twins = [name for name in listed if name.startswith(f"snaplii_{family}_")]
+
+    assert twins
+    for twin in twins:
+        phone_connection_tool = listed[twin.replace("snaplii_", "snaplii_agent_", 1)]
+        assert phone_connection_tool.description.startswith("Phone connection: "), twin
+        assert set(phone_connection_tool.inputSchema["properties"]) == set(listed[twin].inputSchema["properties"])
+        assert phone_connection_tool.inputSchema.get("required") == listed[twin].inputSchema.get("required")
+
+
+@pytest.mark.parametrize("tool, arguments, method, path, body", [
+    ("snaplii_agent_billpay_payees", {}, "GET", "/billpay/payees", None),
+    ("snaplii_agent_billpay_detail", {"payee_code": "PE01015"}, "GET", "/billpay/payees/PE01015", None),
+    ("snaplii_agent_billpay_history", {"payee_code": "PE01015"}, "GET", "/billpay/payees/PE01015/history", None),
+    ("snaplii_agent_billpay_save", {**BILL, "remark": "March"}, "POST", "/billpay/save", {**BILL, "remark": "March"}),
+    ("snaplii_agent_billpay_vouchers", {"pay_code": "PC1", "price": "75.25"}, "POST", "/billpay/vouchers",
+     {"pay_code": "PC1", "price": "75.25"}),
+    ("snaplii_agent_billpay_quote", {"pay_code": "PC1", "price": "75.25", "voucher_id": "V9"}, "POST",
+     "/billpay/quote", {"pay_code": "PC1", "price": "75.25", "voucher_id": "V9"}),
+    ("snaplii_agent_billpay_pay", {"pay_code": "PC1", "price": "75.25"}, "POST", "/billpay/pay",
+     {"pay_code": "PC1", "price": "75.25"}),
+    ("snaplii_agent_billpay_result", {"payment_no": PAYMENT_NO}, "POST", "/billpay/pay-result",
+     {"payment_no": PAYMENT_NO}),
+    ("snaplii_agent_transfer_create", {"to_phone": "416 555 0199", "amount": "12.50", "idempotency_key": KEY},
+     "POST", "/transfers", {"to_phone": "416 555 0199", "amount": "12.50", "idempotency_key": KEY}),
+    ("snaplii_agent_transfer_cancel", {"order_no": ORDER_NO}, "POST", f"/transfers/{ORDER_NO}/cancel", None),
+    ("snaplii_agent_transfer_finish", {"order_no": ORDER_NO}, "POST", f"/transfers/{ORDER_NO}/finish", None),
+    ("snaplii_agent_transfer_status", {"order_no": ORDER_NO}, "GET", f"/transfers/{ORDER_NO}", None),
+    ("snaplii_agent_transfer_list", {"status": "PENDING", "page": 2}, "GET",
+     "/transfers?status=PENDING&page=2&page_size=20", None),
+])
+def test_a_bill_or_transfer_tool_is_one_request_with_the_agents_token(connected_config, httpx_mock, tool, arguments,
+                                                                      method, path, body):
+    httpx_mock.add_response(url=API + path, method=method, json={"result": "what the gateway answered"})
+
+    answer = call(tool, **arguments)
+
+    assert answer["result"] == "what the gateway answered"
+    [request] = httpx_mock.get_requests()
+    assert request.headers["Authorization"] == f"Bearer {AGENT_TOKEN}"
+    assert (json.loads(request.content) if request.content else None) == body
+
+
+def test_transfer_create_makes_a_key_sends_it_and_returns_it(connected_config, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/transfers", method="POST", json={"order_no": ORDER_NO, "status": "PENDING"})
+
+    answer = call("snaplii_agent_transfer_create", to_phone="416 555 0199", amount="12.50", remark="lunch")
+
+    sent = json.loads(httpx_mock.get_request().content)
+    assert sent == {"to_phone": "416 555 0199", "amount": "12.50", "remark": "lunch",
+                    "idempotency_key": answer["idempotency_key"]}
+    assert len(answer["idempotency_key"]) == 32 and answer["status"] == "PENDING"
+
+
+def test_a_transfer_whose_answer_is_lost_returns_its_key_and_names_tools(connected_config, httpx_mock):
+    httpx_mock.add_exception(httpx.ReadTimeout("no answer"), url=f"{API}/transfers", method="POST")
+
+    answer = call("snaplii_agent_transfer_create", to_phone="416 555 0199", amount="12.50")
+
+    assert answer["outcome"] == "indeterminate" and len(answer["idempotency_key"]) == 32
+    assert "call snaplii_agent_transfer_list" in answer["next_step"]
+    assert (f"call snaplii_agent_transfer_create again with idempotency_key {answer['idempotency_key']}"
+            in answer["retry_hint"])
+    assert len(httpx_mock.get_requests()) == 1  # nothing sends a transfer a second time
+
+
+def test_a_bill_payment_whose_answer_is_lost_is_not_sent_again(connected_config, httpx_mock):
+    httpx_mock.add_exception(httpx.ReadTimeout("no answer"), url=f"{API}/billpay/pay", method="POST")
+
+    answer = call("snaplii_agent_billpay_pay", pay_code="PC1", price="75.25")
+
+    assert answer["outcome"] == "indeterminate"
+    assert "Do not pay it again" in answer["retry_hint"] and "Snaplii app" in answer["retry_hint"]
+    assert len(httpx_mock.get_requests()) == 1
+
+
+def test_a_gateway_failure_while_paying_a_bill_says_the_bill_may_be_paid(connected_config, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/billpay/pay", method="POST", status_code=500,
+                            json={"status": "error", "message": "Internal error"})
+
+    answer = call("snaplii_agent_billpay_pay", pay_code="PC1", price="75.25")
+
+    assert answer["outcome"] == "indeterminate" and answer["status_code"] == 500
+    assert "Do not pay it again" in answer["retry_hint"]
+
+
+def test_a_bill_or_transfer_answer_names_tools_and_never_a_command_or_the_api(connected_config, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/billpay/pay", method="POST", json={
+        "outcome": "indeterminate", "paymentNo": PAYMENT_NO,
+        "retry_hint": "Do not pay again. Call POST /api/agent/v1/billpay/pay-result with this payment_no."})
+    httpx_mock.add_response(url=f"{API}/transfers/{ORDER_NO}/cancel", method="POST", json={
+        "order_no": ORDER_NO, "status": "CANCELLING",
+        "next_step": "Cancel accepted but not yet confirmed upstream — poll GET /api/agent/v1/transfers/{order_no} "
+                     "for the final state, or find it with GET /api/agent/v1/transfers."})
+
+    paid = call("snaplii_agent_billpay_pay", pay_code="PC1", price="75.25")
+    cancelling = call("snaplii_agent_transfer_cancel", order_no=ORDER_NO)
+
+    assert paid["retry_hint"] == "Do not pay again. Call snaplii_agent_billpay_result with this payment_no."
+    assert cancelling["next_step"] == (
+        f"Cancel accepted but not yet confirmed upstream — poll snaplii_agent_transfer_status with order_no "
+        f"{ORDER_NO} for the final state, or find it with snaplii_agent_transfer_list.")
+    for text in (json.dumps(paid), json.dumps(cancelling)):
+        assert "/api/" not in text and "'snaplii agent" not in text
+
+
+def test_a_payment_the_connections_settings_do_not_allow_returns_the_gateways_code_and_words(connected_config,
+                                                                                            httpx_mock):
+    httpx_mock.add_response(url=f"{API}/billpay/pay", method="POST", status_code=403, json={
+        "status": "error", "code": "refused",
+        "message": "MCA20110: Payment category disabled. Enable it in AI connections."})
+
+    answer = call("snaplii_agent_billpay_pay", pay_code="PC1", price="75.25")
+
+    assert answer["code"] == "refused" and answer["status_code"] == 403
+    assert "Payment category disabled. Enable it in AI connections." in answer["error"]
+    assert "outcome" not in answer  # nothing was sent to Snaplii
+
+
+def test_a_connection_whose_access_to_snaplii_ended_says_to_connect_again_in_tool_terms(connected_config, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/transfers?page=1&page_size=20", method="GET", status_code=409, json={
+        "status": "error", "code": "reconnect-needed",
+        "message": "This call charged nothing. This Snaplii connection has ended. After reconnecting, check "
+                   "unsent transfers with GET /api/agent/v1/transfers."})
+
+    answer = call("snaplii_agent_transfer_list")
+
+    assert answer["error"] == "Not connected"
+    assert "check unsent transfers with snaplii_agent_transfer_list." in answer["message"]
+    assert "snaplii_agent_connect" in answer["message"] and "/api/" not in answer["message"]

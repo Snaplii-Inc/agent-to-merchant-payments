@@ -10,10 +10,10 @@ Eligible gift card purchases can earn **5%–10% cashback**. The card's face val
 
 This section is the API-key path, which is deprecated. When a connection is
 needed, connect by phone first (`snaplii help connect`). Come here only when the
-task needs an API key (a bill payment, a transfer, or a card bought outside the
-phone connection), when the session has neither the CLI nor the `snaplii_agent_*` MCP tools, or
-when the user asks for an API key. An API-key session that is already set up is
-used only for those.
+task needs an API key (a card bought outside the phone connection), when the
+session has neither the CLI nor the `snaplii_agent_*` MCP tools, or when the user
+asks for an API key. An API-key session that is already set up is used only for
+those.
 
 From there, a user request to connect (including "install and connect") or to
 perform a Snaplii business task starts the authentication gate below. In confirmed Muse,
@@ -156,7 +156,7 @@ Authentication recovery never authorizes automatically replaying a payment.
 For the Snaplii production gateway, the secure-store init action is:
 
 ```bash
-snaplii --base-url https://aipayment.snaplii.com init --vault-auth
+snaplii --base-url https://ai.snaplii.com init --vault-auth
 ```
 
 Use this command only for that gateway; for another gateway, stop and explain

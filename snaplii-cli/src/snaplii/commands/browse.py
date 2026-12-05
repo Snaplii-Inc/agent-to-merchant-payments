@@ -9,8 +9,8 @@ from snaplii.output import print_json
 def browse_group(ctx):
     """API-key catalog (deprecated); use `snaplii agent catalog`.
 
-    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
-    outside the phone connection, or when the user asks for a key.
+    API-key sign-in is deprecated: use it only for cards bought outside the phone
+    connection, or when the user asks for a key.
 
     The catalog is already filtered to the account's country (CA or US), which
     `snaplii config show` gives as `country`. 'tags' lists categories with

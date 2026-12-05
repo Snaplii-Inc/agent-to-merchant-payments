@@ -334,8 +334,9 @@ def test_a_refused_sign_in_shows_the_gateways_code_and_words(run_agent_cli, agen
 # --- where a sign-in may start, and where its tokens may go --------------------------------------
 
 
-@pytest.mark.parametrize("base_url", ["https://aipayment.snaplii.com", "https://aipay.stage.snaplii.com",
-                                      "http://localhost:8080", "http://127.0.0.1:8080"])
+@pytest.mark.parametrize("base_url", ["https://ai.snaplii.com", "https://aipayment.snaplii.com",
+                                      "https://aipay.stage.snaplii.com", "http://localhost:8080",
+                                      "http://127.0.0.1:8080"])
 def test_a_sign_in_starts_at_the_snaplii_gateways_or_one_on_this_machine(run_agent_cli, httpx_mock, base_url):
     httpx_mock.add_response(url=f"{base_url}/api/agent/v1/connect", method="POST", status_code=202,
                             json={"connect_token": CONNECT_TOKEN, "match_code": "4821", "interval": 3})
@@ -367,6 +368,51 @@ def test_the_token_is_never_sent_to_a_gateway_other_than_the_one_it_came_from(ru
         run_agent_cli("agent", "connection", base_url="https://aipayment.snaplii.com")
 
     assert httpx_mock.get_requests() == []
+
+
+def test_with_no_gateway_configured_the_cli_calls_ai_snaplii_com(agent_config, httpx_mock, monkeypatch):
+    from click.testing import CliRunner
+    from snaplii import cli
+    monkeypatch.setattr(cli, "check_for_update", lambda *args: None)
+    connect_by_phone(agent_config, AGENT_TOKEN, origin="https://ai.snaplii.com")
+    httpx_mock.add_response(url="https://ai.snaplii.com/api/agent/v1/connection", method="GET", json=MUSE)
+
+    result = CliRunner().invoke(cli.main, ["agent", "connection"], catch_exceptions=False)
+
+    assert json.loads(result.stdout)["status"] == "connected"
+
+
+@pytest.mark.parametrize("connected_at, called_at", [
+    ("https://aipayment.snaplii.com", "https://ai.snaplii.com"),
+    ("https://ai.snaplii.com", "https://aipayment.snaplii.com"),
+])
+def test_a_connection_made_under_productions_other_name_keeps_working(run_agent_cli, agent_config, httpx_mock,
+                                                                       connected_at, called_at):
+    # ai.snaplii.com and aipayment.snaplii.com are one gateway: nobody connects again after the default moved.
+    connect_by_phone(agent_config, AGENT_TOKEN, origin=connected_at)
+    httpx_mock.add_response(url=f"{called_at}/api/agent/v1/connection", method="GET", json=MUSE)
+
+    result = run_agent_cli("agent", "connection", base_url=called_at)
+
+    assert json.loads(result.stdout)["status"] == "connected"
+    assert httpx_mock.get_request().headers["Authorization"] == f"Bearer {AGENT_TOKEN}"
+    assert agent_config.get("agent_origin") == connected_at  # the configuration is left as it was written
+
+
+def test_a_new_sign_in_at_productions_other_name_replaces_the_connection_held(run_agent_cli, agent_config,
+                                                                              httpx_mock):
+    connect_by_phone(agent_config, OLD_AGENT_TOKEN, origin="https://aipayment.snaplii.com")
+    httpx_mock.add_response(url="https://ai.snaplii.com/api/agent/v1/connect", method="POST", status_code=202,
+                            json={"connect_token": CONNECT_TOKEN, "match_code": "4821", "interval": 3})
+    httpx_mock.add_response(url="https://ai.snaplii.com/api/agent/v1/connect/token", method="POST",
+                            json={"status": "pending"})
+
+    run_agent_cli("agent", "connect", "--agent", "muse", "--phone", PHONE, "--no-wait",
+                  base_url="https://ai.snaplii.com")
+
+    # The token held goes along, so the approval replaces that connection, and it is kept until then.
+    assert httpx_mock.get_requests()[0].headers["Authorization"] == f"Bearer {OLD_AGENT_TOKEN}"
+    assert agent_config.get_agent_secret(AGENT_TOKEN_NAME) == OLD_AGENT_TOKEN
 
 
 def test_without_a_keychain_or_file_storage_a_sign_in_is_refused_before_the_user_is_texted(

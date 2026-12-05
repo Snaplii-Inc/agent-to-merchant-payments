@@ -52,7 +52,7 @@ To let Claude place orders on merchant sites with the `snaplii-autopilot` skill,
 ## What this plugin runs, sends and fetches
 
 - **Runs** `uvx snaplii-mcp==0.21.1`, which downloads the open-source `snaplii-mcp` and `snaplii-cli` packages from PyPI and starts the MCP server on your machine.
-- **Sends** your requests (catalog, balance, quotes, purchases, bill payments, transfers) and the API key you enter only to the Snaplii API at `aipayment.snaplii.com` over HTTPS.
+- **Sends** your requests (catalog, balance, quotes, purchases, bill payments, transfers) and the API key you enter only to the Snaplii API at `ai.snaplii.com` over HTTPS.
 - **Fetches** the latest release version from PyPI to tell you when an update is available; this request carries no account data.
 - **Stores** only the session token on your device, never the API key. A key you set as a plugin option stays in Claude Code's credential storage.
 - If the MCP server is not available, the `snaplii-cli` skill can install the `snaplii` CLI by cloning this repository at the matching release tag and running its installer, and only when you ask for that path.

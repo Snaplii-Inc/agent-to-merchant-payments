@@ -11,10 +11,16 @@ from urllib.parse import urlsplit
 
 from snaplii.exceptions import ConfigError
 
-DEFAULT_ORIGIN = "https://aipayment.snaplii.com"
+DEFAULT_ORIGIN = "https://ai.snaplii.com"
+# The production gateway's name until 0.21: the same gateway, which still answers under it.
+FORMER_DEFAULT_ORIGIN = "https://aipayment.snaplii.com"
+PRODUCTION_ORIGINS = (DEFAULT_ORIGIN, FORMER_DEFAULT_ORIGIN)
 STAGING_ORIGIN = "https://aipay.stage.snaplii.com"
 # The only gateways that may receive an API key, a connect eid, or a connect page.
-LOGIN_ORIGINS = (DEFAULT_ORIGIN, STAGING_ORIGIN)
+LOGIN_ORIGINS = (*PRODUCTION_ORIGINS, STAGING_ORIGIN)
+# Where Muse's secure credential store sends the user's API key: Muse binds the stored key to
+# this host, so the exchange stays here. The session it returns works at either production name.
+MUSE_CREDENTIAL_ORIGIN = FORMER_DEFAULT_ORIGIN
 MUSE_HELPER = Path("/opt/hatch/skills/skill-creator/bin/dynamic_credentials.py")
 MUSE_SOCKET = Path("/run/hatch/auth/authd.sock")
 MUSE_MIN_APP_VERSION = "9.0.0.23.178"
@@ -196,7 +202,7 @@ def detect_instinct() -> bool:
 
 def instinct_vault_entry(base_url: str) -> str:
     """Production keeps the plain entry name; other gateways never overwrite it."""
-    if normalize_base_url(base_url) == DEFAULT_ORIGIN:
+    if normalize_base_url(base_url) in PRODUCTION_ORIGINS:
         return INSTINCT_VAULT_ENTRY
     return INSTINCT_VAULT_ENTRY + " " + urlsplit(normalize_origin(base_url)).netloc
 
@@ -239,10 +245,10 @@ def render_auth_skill_block() -> str:
 
 This section is the API-key path, which is deprecated. When a connection is
 needed, connect by phone first (`snaplii help connect`). Come here only when the
-task needs an API key (a bill payment, a transfer, or a card bought outside the
-phone connection), when the session has neither the CLI nor the `snaplii_agent_*` MCP tools, or
-when the user asks for an API key. An API-key session that is already set up is
-used only for those.
+task needs an API key (a card bought outside the phone connection), when the
+session has neither the CLI nor the `snaplii_agent_*` MCP tools, or when the user
+asks for an API key. An API-key session that is already set up is used only for
+those.
 
 From there, a user request to connect (including "install and connect") or to
 perform a Snaplii business task starts the authentication gate below. In confirmed Muse,
@@ -428,6 +434,12 @@ def cli_executable() -> str:
     return "snaplii"
 
 
+def same_gateway(kept_origin: str | None, origin: str) -> bool:
+    """Whether a session or token kept for `kept_origin` may go to `origin`: the same origin, or
+    the production gateway under its former and its current name."""
+    return kept_origin == origin or (kept_origin in PRODUCTION_ORIGINS and origin in PRODUCTION_ORIGINS)
+
+
 def require_login_origin(base_url: str) -> str:
     """Return the gateway origin, or refuse when it is not a Snaplii gateway."""
     origin = normalize_origin(base_url)
@@ -457,7 +469,7 @@ def require_agent_connect_origin(base_url: str) -> str:
 
 def validate_vault_origin(base_url: str) -> str:
     origin = normalize_origin(base_url)
-    if origin != DEFAULT_ORIGIN or urlsplit(base_url).path not in ("", "/"):
+    if origin not in PRODUCTION_ORIGINS or urlsplit(base_url).path not in ("", "/"):
         raise ConfigError("Secure credential authentication is allowed only at the Snaplii production HTTPS origin.")
     return origin
 
@@ -494,7 +506,7 @@ def build_auth_action(state: str, *, host: str, auth_method=None, origin=DEFAULT
                 "operation": {"credential_required": "ensure_api_key", "invalid_key": "replace_api_key",
                               "credential_lookup_failed": "inspect_api_key"}[state],
                 "credential": {"provider": "custom.snaplii", "entry": "access_token",
-                               "allowed_hosts": ["aipayment.snaplii.com"]},
+                               "allowed_hosts": [urlsplit(MUSE_CREDENTIAL_ORIGIN).hostname]},
                 "instruction": MUSE_AUTH_INSTRUCTION,
                 "after_success": build_auth_action("auth_required", host=host, auth_method="vault", origin=origin)}
     if state in ("secure_entry_unavailable", "credential_required", "invalid_key", "credential_lookup_failed"):

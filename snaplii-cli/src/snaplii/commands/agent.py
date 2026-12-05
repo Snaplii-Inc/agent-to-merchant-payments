@@ -12,13 +12,15 @@ from snaplii.commands.agent_orders import (
     agent_top_up_cmd,
     agent_top_up_status_cmd,
 )
+from snaplii.commands.agent_payments import agent_billpay_group, agent_transfer_group
 
 
 @click.group("agent")
 def agent_group():
-    """Phone connection: connect by a texted link, top up Snaplii Cash, buy under the agent's daily limit.
+    """Phone connection: connect by a texted link, top up Snaplii Cash, buy gift cards, pay bills and send money.
 
-    Side by side with the API-key session of 'snaplii init': its own token, its own commands.
+    All of it under the agent's daily limit, and with no API key. Side by side with the API-key
+    session of 'snaplii init': its own token, its own commands.
     """
 
 
@@ -35,5 +37,7 @@ for command in (
     agent_top_up_cmd,
     agent_top_up_status_cmd,
     agent_top_up_cancel_cmd,
+    agent_billpay_group,
+    agent_transfer_group,
 ):
     agent_group.add_command(command)

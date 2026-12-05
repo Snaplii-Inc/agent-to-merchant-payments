@@ -289,7 +289,7 @@ class ConfigStore:
                 or time.time() >= expires_at - _TOKEN_SAFETY_MARGIN):
             return None
         # A session without its recorded gateway is never sent anywhere.
-        if origin is not None and data.get("token_origin") != auth.normalize_origin(origin):
+        if origin is not None and not auth.same_gateway(data.get("token_origin"), auth.normalize_origin(origin)):
             return None
         return token
 

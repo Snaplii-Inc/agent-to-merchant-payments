@@ -39,7 +39,7 @@ def test_secure_init_action_and_skill_share_the_same_instruction():
     action = auth.build_auth_action("auth_required", host="muse")
     block = auth.render_auth_skill_block()
     assert action["argv"] == [
-        "snaplii", "--base-url", "https://aipayment.snaplii.com", "init", "--vault-auth",
+        "snaplii", "--base-url", "https://ai.snaplii.com", "init", "--vault-auth",
     ]
     assert action["instruction"] in block
     assert " ".join(action["argv"]) in block
@@ -130,7 +130,7 @@ def skill_artifacts(tmp_path):
 @pytest.mark.parametrize("changed", [
     ("has_valid_token=true", "agent_id exists"),
     ("--vault-auth", "--guessed-auth"),
-    ("https://aipayment.snaplii.com", "https://other.example"),
+    ("https://ai.snaplii.com", "https://other.example"),
     ("has_valid_token=true", "T1_PENDING_TOOL_CALL"),
     ("Only when host=muse", "For every host"),
     ("Honor an explicit install-only", "Ignore an explicit install-only"),

@@ -9,8 +9,8 @@ from snaplii.output import print_json
 def smart_group(ctx):
     """Smart features with an API key: cashback calculator, dashboard.
 
-    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
-    outside the phone connection, or when the user asks for a key.
+    API-key sign-in is deprecated: use it only for cards bought outside the phone
+    connection, or when the user asks for a key.
     """
     pass
 

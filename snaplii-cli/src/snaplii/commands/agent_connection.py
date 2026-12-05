@@ -86,6 +86,17 @@ class CliCommands:
     def card(self, order_id=None) -> str:
         return f"'snaplii agent card {order_id or 'ORDER_ID'}'"
 
+    bill_payment = "'snaplii agent billpay result'"
+    transfer_create = "'snaplii agent transfer create'"
+    transfer_list = "'snaplii agent transfer list'"
+
+    def transfer(self, order_no=None) -> str:
+        return f"'snaplii agent transfer status --order-no {order_no or 'ORDER_NO'}'"
+
+    def transfer_create_again(self, idempotency_key) -> str:
+        return (f"'snaplii agent transfer create' again with --idempotency-key {idempotency_key} and the "
+                "IDENTICAL --to-phone, --amount and --remark")
+
 
 class McpTools:
     """What the agent does next, as the MCP server's tools and their arguments."""
@@ -124,6 +135,17 @@ class McpTools:
 
     def card(self, order_id=None) -> str:
         return f"snaplii_agent_card with order_id {order_id or 'of that order'}"
+
+    bill_payment = "snaplii_agent_billpay_result"
+    transfer_create = "snaplii_agent_transfer_create"
+    transfer_list = "snaplii_agent_transfer_list"
+
+    def transfer(self, order_no=None) -> str:
+        return f"snaplii_agent_transfer_status with order_no {order_no or 'of that transfer'}"
+
+    def transfer_create_again(self, idempotency_key) -> str:
+        return (f"snaplii_agent_transfer_create again with idempotency_key {idempotency_key} and the "
+                "IDENTICAL to_phone, amount and remark")
 
 
 CLI_COMMANDS = CliCommands()
@@ -234,7 +256,7 @@ def start_or_resume_sign_in(client: GatewayClient, store: ConfigStore, agent: st
     auth.require_agent_connect_origin(client.origin)
     store.agent_token_storage()
 
-    same_gateway = store.get(AGENT_ORIGIN) == client.origin
+    same_gateway = auth.same_gateway(store.get(AGENT_ORIGIN), client.origin)
     waiting_token = (
         store.get_agent_secret(CONNECT_TOKEN)
         if same_gateway and agent_id(store.get(CONNECT_AGENT_NAME) or "") == agent_id(agent)
@@ -384,7 +406,7 @@ def _start_sign_in(client: GatewayClient, store: ConfigStore, agent: str, phone:
     this sign-in makes this gateway the only one the tokens go to. An earlier unfinished request
     (`replaces`) is ended.
     """
-    same_gateway = store.get(AGENT_ORIGIN) == client.origin
+    same_gateway = auth.same_gateway(store.get(AGENT_ORIGIN), client.origin)
     held_token = store.get_agent_secret(AGENT_TOKEN) if same_gateway else None
     started = _call_connect(lambda: client.start_agent_connect(
         agent, phone, region=region, agent_token=held_token, replaces=replaces), actions)
@@ -417,7 +439,7 @@ def _collect_waiting_sign_in(client: GatewayClient, store: ConfigStore) -> tuple
     Returns the gateway's answer when the user approved it (its long-term token is kept), and whether
     it is still waiting for the user. A request that can't be used any more is forgotten.
     """
-    connect_token = store.get_agent_secret(CONNECT_TOKEN) if store.get(AGENT_ORIGIN) == client.origin else None
+    connect_token = store.get_agent_secret(CONNECT_TOKEN) if auth.same_gateway(store.get(AGENT_ORIGIN), client.origin) else None
     if not connect_token:
         return None, False
     try:

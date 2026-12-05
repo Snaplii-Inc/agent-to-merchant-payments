@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -90,6 +90,19 @@ def _unreadable_transfer(status_code: int, path: str) -> TransferApiError:
     }, path)
 
 
+def _path_segment(value: str) -> str:
+    """A value as one segment of a URL path: a `/` or `?` in it cannot reach another endpoint."""
+    return quote(str(value), safe="")
+
+
+def _bill_to_pay(pay_code: str, price: str, voucher_id: str | None) -> dict:
+    """What a bill quote and the payment of that bill both send, so the payment charges what was quoted."""
+    body = {"pay_code": pay_code, "price": price}
+    if voucher_id:
+        body["voucher_id"] = voucher_id
+    return body
+
+
 class GatewayClient:
     def __init__(self, base_url: str, config_store: ConfigStore):
         self._base_url = auth.normalize_base_url(base_url)
@@ -156,7 +169,8 @@ class GatewayClient:
         import urllib.request
         from pathlib import Path
 
-        origin = auth.validate_vault_origin(self._base_url)
+        auth.validate_vault_origin(self._base_url)
+        origin = auth.MUSE_CREDENTIAL_ORIGIN
         helper_file = Path(os.environ.get(
             "SNAPLII_VAULT_HELPER_PATH", str(auth.MUSE_HELPER.parent)
         )) / "dynamic_credentials.py"
@@ -873,28 +887,111 @@ class GatewayClient:
         """Takes back a top-up nobody paid yet, so another amount or payment method can be asked for."""
         return self._agent_request("DELETE", f"/api/agent/v1/top-ups/{top_up_id}", bearer=agent_token)
 
+    # Bill pay and transfers of a phone connection. The gateway runs its remote MCP server's tools
+    # for these, so each call sends that tool's arguments (snake_case) and answers that tool's JSON.
+    # HTTP 200 is not "paid" or "sent": the answer says what happened (result, warning, error,
+    # outcome, next_step). Nothing here sends a payment or a transfer a second time.
+
+    def list_agent_bill_payees(self, agent_token: str) -> dict:
+        return self._agent_request("GET", "/api/agent/v1/billpay/payees", bearer=agent_token)
+
+    def get_agent_bill_payee(self, agent_token: str, payee_code: str) -> dict:
+        """The biller's account rules (accountRegex) and tips."""
+        return self._agent_request("GET", f"/api/agent/v1/billpay/payees/{_path_segment(payee_code)}",
+                                   bearer=agent_token)
+
+    def get_agent_bill_history(self, agent_token: str, payee_code: str) -> dict:
+        """The instruction saved earlier for this biller, to fill the next one from."""
+        return self._agent_request("GET", f"/api/agent/v1/billpay/payees/{_path_segment(payee_code)}/history",
+                                   bearer=agent_token)
+
+    def save_agent_bill(self, agent_token: str, payee_code: str, first_name: str, last_name: str,
+                        amount: str, account: str, phone: str | None = None, email: str | None = None,
+                        remark: str | None = None) -> dict:
+        """Saves a bill instruction and answers its payCode. Nothing is paid."""
+        body = {"payee_code": payee_code, "first_name": first_name, "last_name": last_name,
+                "amount": amount, "account": account}
+        body.update({name: value for name, value in (("phone", phone), ("email", email), ("remark", remark))
+                     if value})
+        return self._agent_request("POST", "/api/agent/v1/billpay/save", json=body, bearer=agent_token,
+                                   safe_to_repeat=True)
+
+    def list_agent_bill_vouchers(self, agent_token: str, pay_code: str, price: str) -> dict:
+        return self._agent_request("POST", "/api/agent/v1/billpay/vouchers",
+                                   json={"pay_code": pay_code, "price": price}, bearer=agent_token,
+                                   safe_to_repeat=True)
+
+    def quote_agent_bill(self, agent_token: str, pay_code: str, price: str, voucher_id: str | None = None) -> dict:
+        """What the bill would cost. Nothing is charged."""
+        return self._agent_request("POST", "/api/agent/v1/billpay/quote",
+                                   json=_bill_to_pay(pay_code, price, voucher_id), bearer=agent_token,
+                                   safe_to_repeat=True)
+
+    def pay_agent_bill(self, agent_token: str, pay_code: str, price: str, voucher_id: str | None = None) -> dict:
+        """Pays the bill from Snaplii Cash at once. It has no idempotency key: never sent again on a guess."""
+        return self._agent_request("POST", "/api/agent/v1/billpay/pay",
+                                   json=_bill_to_pay(pay_code, price, voucher_id), bearer=agent_token)
+
+    def get_agent_bill_payment(self, agent_token: str, payment_no: str) -> dict:
+        """Where a bill payment is: SUCCESS, FAILED or PROCESSING."""
+        return self._agent_request("POST", "/api/agent/v1/billpay/pay-result", json={"payment_no": payment_no},
+                                   bearer=agent_token, safe_to_repeat=True)
+
+    def create_agent_transfer(self, agent_token: str, to_phone: str, amount: str, remark: str | None,
+                              idempotency_key: str) -> dict:
+        """Creates a transfer, which stays cancellable until auto_finish_at and then sends itself.
+        The same idempotency key with the identical request answers the same transfer."""
+        body = {"to_phone": to_phone, "amount": amount, "idempotency_key": idempotency_key}
+        if remark:
+            body["remark"] = remark
+        return self._agent_request("POST", "/api/agent/v1/transfers", json=body, bearer=agent_token)
+
+    def list_agent_transfers(self, agent_token: str, status: str | None = None, page: int = 1,
+                             page_size: int = 20) -> dict:
+        """This connection's transfers, newest first. `status` is a comma-separated filter."""
+        params = {"page": str(page), "page_size": str(page_size)}
+        if status:
+            params["status"] = status
+        return self._agent_request("GET", "/api/agent/v1/transfers", params=params, bearer=agent_token)
+
+    def get_agent_transfer(self, agent_token: str, order_no: str) -> dict:
+        return self._agent_request("GET", f"/api/agent/v1/transfers/{_path_segment(order_no)}", bearer=agent_token)
+
+    def cancel_agent_transfer(self, agent_token: str, order_no: str) -> dict:
+        """Cancels a PENDING transfer; CANCELLING until Snaplii confirms it."""
+        return self._agent_request("POST", f"/api/agent/v1/transfers/{_path_segment(order_no)}/cancel",
+                                   bearer=agent_token)
+
+    def finish_agent_transfer(self, agent_token: str, order_no: str) -> dict:
+        """Sends a PENDING transfer now instead of at auto_finish_at."""
+        return self._agent_request("POST", f"/api/agent/v1/transfers/{_path_segment(order_no)}/finish",
+                                   bearer=agent_token)
+
     def _require_agent_origin(self) -> None:
         """Refuses to send a phone-connection token to any gateway but the one its sign-in started at."""
         agent_origin = self._config.get("agent_origin")
-        if agent_origin != self._origin:
+        if not auth.same_gateway(agent_origin, self._origin):
             raise ConnectError(
                 "This agent was connected by phone at %s, not at this gateway (%s), so its token is not "
                 "sent here. Run 'snaplii agent connect --agent NAME --phone NUMBER' to connect it here."
                 % (agent_origin or "another gateway", self._origin))
 
     def _agent_request(self, method: str, path: str, json: dict | None = None,
-                       bearer: str | None = None) -> dict:
+                       bearer: str | None = None, params: dict | None = None,
+                       safe_to_repeat: bool = False) -> dict:
+        """`safe_to_repeat`: a POST that moves no money (a quote, a status), so a lost answer is
+        not reported as a payment that may have gone through."""
         headers = {}
         if bearer:
             self._require_agent_origin()
             headers["Authorization"] = f"Bearer {bearer}"
         url = self._base_url + path
         try:
-            resp = self._http.request(method, url, json=json, headers=headers)
+            resp = self._http.request(method, url, json=json, params=params, headers=headers)
         except httpx.RequestError as e:
             # Connect and pool failures happen before anything is sent. Any other transport error
-            # may follow a request the gateway already processed (an order or a top-up).
-            sent = method != "GET" and not isinstance(
+            # may follow a request the gateway already processed (an order, a top-up, a payment).
+            sent = method != "GET" and not safe_to_repeat and not isinstance(
                 e, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
             raise GatewayConnectionError(url, e, indeterminate=sent)
         return self._parse_agent_response(resp, path)
