@@ -94,7 +94,7 @@ Transfer errors carry a meaningful `message` plus `code` / `retryable` / `detail
 
 ### Phone connection
 
-A second connection that needs no API key: the user approves a link that Snaplii texts them. One tool for each `snaplii agent` command of the CLI, sharing its connection. With it the agent buys gift cards under its own daily limit and asks the user to top up Snaplii Cash from the chat. A card's redemption code, bill payments and transfers need the API-key tools above.
+A second connection that needs no API key: the user approves a link that Snaplii texts them. One tool for each `snaplii agent` command of the CLI, sharing its connection. With it the agent buys gift cards, pays bills and sends money to a phone number, all under its own daily limit, and asks the user to top up Snaplii Cash from the chat. Only a card bought outside this connection needs the API-key tools above.
 
 | Tool | Parameters | Description |
 |------|-----------|-------------|
@@ -109,6 +109,8 @@ A second connection that needs no API key: the user approves a link that Snaplii
 | `snaplii_agent_top_up` | `amount` (required); `payment_method` (`stripe`, `alipay` or `stablecoin`) | Texts the user a pay link for Apple Pay or Google Pay, or on request for Alipay or a USDC or USDT transfer. |
 | `snaplii_agent_top_up_status` | `top_up_id` (required) | A top-up as it is now; once `CREDITED`, also the cash balance. |
 | `snaplii_agent_top_up_cancel` | `top_up_id` (required) | Takes back a top-up nobody paid yet. |
+| `snaplii_agent_billpay_payees`, `_detail`, `_history`, `_save`, `_vouchers`, `_quote`, `_pay`, `_result` | Those of the `snaplii_billpay_*` tool of the same name | Bill pay through the phone connection. A bill counts toward the agent's daily limit; once sent, it cannot be undone. |
+| `snaplii_agent_transfer_create`, `_cancel`, `_finish`, `_status`, `_list` | Those of the `snaplii_transfer_*` tool of the same name | Transfers through the phone connection, with the same 5-minute undo window. A transfer counts toward the agent's daily limit. `create` returns the `idempotency_key` it used. |
 
 ### API Keys
 

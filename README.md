@@ -32,8 +32,8 @@ Under Snaplii’s proposed A2M partner terms, Snaplii charges merchants **no acq
 | Connect a customer | Register a new user or link an existing account by SMS. Snaplii issues a token for this agent. | The user creates a scoped key in the app. Local clients exchange it for a session. Remote MCP uses Snaplii’s hosted sign-in. |
 | Add funds | Request a top-up. The customer pays through the link Snaplii texts to their phone. | The customer can fund their wallet in the app. |
 | Browse and buy gift cards | Read the catalog, balance and available daily limit. Buy an available card into the customer’s wallet. | Browse, quote, purchase and retrieve a card for redemption. A merchant checkout needs a browser tool and access to the merchant account where required. |
-| Pay a bill | Use the API-key integration. | Pay supported Canadian billers from a Canadian account with payment-write access. A submitted bill payment cannot be undone. |
-| Send money | Use the API-key integration. | Send Snaplii Cash to another Snaplii user’s phone number in Canada or the US with transfer access. |
+| Pay a bill | Pay supported Canadian billers from a Canadian account, within the connection’s daily limit. A submitted bill payment cannot be undone. | Pay supported Canadian billers from a Canadian account with payment-write access. A submitted bill payment cannot be undone. |
+| Send money | Send Snaplii Cash to another Snaplii user’s phone number in Canada or the US, within the connection’s daily limit. | Send Snaplii Cash to another Snaplii user’s phone number in Canada or the US with transfer access. |
 
 Canadian accounts use CAD and US accounts use USD. The account’s country determines the catalog. For remote MCP, available tools also depend on the client and the key’s scope. [Remote MCP details](#remote-mcp-server-no-install)
 
@@ -85,6 +85,15 @@ The first command texts a payment link. The customer pays on their phone with an
 ```bash
 snaplii agent order "$ORDER_ID" --continue
 ```
+
+**4. Pay a bill or send money.** The phone connection also pays Canadian bills and sends Snaplii Cash to a phone number, with no API key. Both count toward the connection’s daily limit. `snaplii help bill` and `snaplii help send` give the steps.
+
+```bash
+snaplii agent billpay payees                                                 # then detail, save, quote, pay, result
+snaplii agent transfer create --to-phone "$RECIPIENT_PHONE" --amount 12.50   # cancellable ~5 min, then auto-sends
+```
+
+A submitted bill payment cannot be undone. If the customer’s settings for the connection in the Snaplii app do not allow a payment, the gateway answers `refused` with what to change.
 
 Check an existing order with `snaplii agent order "$ORDER_ID"`. If a buy command was interrupted before returning an order, reuse its printed idempotency key with `--key`. If the gateway reports `UNKNOWN`, stop and have the customer check their orders. To revoke the phone connection, run `snaplii agent disconnect`. With the local MCP server, each of these commands is a `snaplii_agent_*` tool: see [MCP Server](#mcp-server-claude-openclaw-cursor-instinct). [Phone order states and recovery](clawhub-publish/SKILL.md#step-8-top-up-snaplii-cash-phone-connection)
 
@@ -165,7 +174,7 @@ The third command builds the CLI and the MCP server into `~/.snaplii-env` and pr
 | | Phone connection | API-key connection |
 |---|---|---|
 | What the user approves | The SMS page links one named agent to the wallet. The CLI stores a dedicated, revocable connection token. | The customer issues a key with the scope required by the task. The client exchanges the key for a session token. |
-| What limits spending | Snaplii sets a daily gift-card limit for the connection. Read the actual limit and remaining allowance with `snaplii agent balance`. | The customer sets the key’s daily gift-card limit when creating the key. Bill payments are not subject to it and draw from Snaplii Cash. Transfers have a separate rolling 24-hour limit. |
+| What limits spending | Snaplii sets a daily limit for the connection. Gift cards, bill payments and transfers count toward it. `snaplii agent balance` shows the limit and what is left of it for gift cards. | The customer sets the key’s daily gift-card limit when creating the key. Bill payments are not subject to it and draw from Snaplii Cash. Transfers have a separate rolling 24-hour limit. |
 | How to end access | Run `snaplii agent disconnect` to revoke that connection. | Revoke the key in the app. Create a new key to change its gift-card limit. |
 
 API-key permissions are `PAY_READ` for read access, `PAY_WRITE` for payments including gift-card purchases and Canadian bill pay, `P2P` for transfers, and `ALL` for combined access.
@@ -303,10 +312,12 @@ snaplii billpay result --payment-no PSP...                                   # C
 ```
 
 > Bill pay flow: **payees → detail → save (returns payCode) → quote → pay → result**. Payment draws from your prepaid Snaplii Cash balance without giving the agent access to your bank accounts or credit cards.
+>
+> With the phone connection, the same commands are `snaplii agent billpay ...` and need no API key; a bill then counts toward the connection’s daily limit.
 
 ### 6. Send Money (P2P Transfer)
 
-Available in Canada and the United States: send Snaplii Cash to another Snaplii user's phone number. Requires an API key whose scope is `P2P` or `ALL`.
+Available in Canada and the United States: send Snaplii Cash to another Snaplii user's phone number. With an API key, its scope must be `P2P` or `ALL`. With the phone connection, the same commands are `snaplii agent transfer ...` and need no API key.
 
 ```bash
 snaplii transfer create --to-phone "$RECIPIENT_PHONE" --amount 12.50   # Cancellable ~5 min, then auto-sends
@@ -316,7 +327,7 @@ snaplii transfer status --order-no ZZ... --wait --timeout 330  # Poll until FINI
 snaplii transfer list                                          # List transfers, newest first
 ```
 
-> A new transfer stays **cancellable until `auto_finish_at`** (~5 minutes), then the gateway sends it automatically. After `create`, tell the user the amount, the masked recipient, and that deadline. Cross-currency transfers (recipient in another country) return the exact `received_amount` / `received_currency` / `conversion_rate` and a `cross_currency_notice` up front; show it and let the user keep or cancel. `--wait` polls every 3 seconds and its `--timeout` defaults to 120 seconds, shorter than the window, so size it to the time left plus settlement (about 330 right after `create`) or re-run on `wait_timed_out`. Transfers are capped by a rolling 24-hour per-key limit set in the app.
+> A new transfer stays **cancellable until `auto_finish_at`** (~5 minutes), then the gateway sends it automatically. After `create`, tell the user the amount, the masked recipient, and that deadline. Cross-currency transfers (recipient in another country) return the exact `received_amount` / `received_currency` / `conversion_rate` and a `cross_currency_notice` up front; show it and let the user keep or cancel. `--wait` polls every 3 seconds and its `--timeout` defaults to 120 seconds, shorter than the window, so size it to the time left plus settlement (about 330 right after `create`) or re-run on `wait_timed_out`. With an API key, transfers are capped by a rolling 24-hour per-key limit set in the app; with the phone connection they count toward the connection’s daily limit.
 
 ---
 
@@ -329,7 +340,7 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | `snaplii init [--agent-id ID] [--vault-auth \| --legacy-auth]` | Authenticate. Interactive: the user runs it in a terminal; without an OS keychain it first asks whether sessions may be kept in an owner-only file. A gateway given with `--base-url` or `SNAPLII_BASE_URL` becomes the saved default. Muse defaults to secure credentials, with an explicit original-input fallback. Refused in Instinct |
 | `snaplii config show` | Show current config and auth status, including `has_valid_token`, `host`, and `next_action` |
 | `snaplii config doctor` | Diagnose runtime detection (Muse, Instinct) and storage without logging in |
-| `snaplii config set --base-url URL` | Set the gateway URL. Sign-in works only with production `https://aipayment.snaplii.com` and staging `https://aipay.stage.snaplii.com` |
+| `snaplii config set --base-url URL` | Set the gateway URL. Without one, the CLI uses production, `https://ai.snaplii.com`. Sign-in works only with production (also under its former name, `https://aipayment.snaplii.com`) and staging `https://aipay.stage.snaplii.com` |
 | `snaplii config clear` | Clear local configuration and session; does not delete the host-stored API key |
 | `snaplii browse tags` | Browse card categories and brands |
 | `snaplii browse brand --id ID` | View brand details, denominations, and cashback |
@@ -354,6 +365,8 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | `snaplii transfer status --order-no NO [--wait] [--timeout S]` | Get a transfer's state; polling defaults to a 120-second timeout |
 | `snaplii transfer list [--status S]` | List transfers, newest first |
 | `snaplii agent connect` / `connection` / `disconnect` / `balance` / `catalog` / `buy` / `order` / `top-up` / `top-up-status` / `top-up-cancel` | The phone connection, side by side with `init`: Snaplii texts the user a sign-in link, and the agent can then ask the user to top up Snaplii Cash (by a texted pay link) and buy gift cards under its own daily limit. Its token is kept like the session. The local MCP server has the same as its `snaplii_agent_*` tools; see the skill's Step 8 |
+| `snaplii agent billpay payees` / `detail` / `history` / `save` / `vouchers` / `quote` / `pay` / `result` | Bill pay with the phone connection: the options of the `snaplii billpay` commands, no API key, within the connection's daily limit |
+| `snaplii agent transfer create` / `cancel` / `finish` / `status` / `list` | Transfers with the phone connection: the options of the `snaplii transfer` commands, no API key, within the connection's daily limit |
 | `snaplii update [--check]` | Check for and install a CLI update. With `--check` it only reports whether a newer version is out and how to update this install |
 | `snaplii help [TASK]` | One screen with the tasks and the commands of each (`snaplii` with no command prints the same); with a task (`snaplii help top-up`), that task's commands in order and its rules. Use `snaplii <command> --help` for command flags |
 
@@ -398,9 +411,9 @@ A key that only allows transfers cannot connect. The remote server has the payme
 
 ### MCP Server (Claude, OpenClaw, Cursor, Instinct)
 
-The MCP server exposes 37 tools via the [Model Context Protocol](https://modelcontextprotocol.io/). One of them, `snaplii_submit_api_key`, is callable only by the host's secure card, and Instinct hides it together with `snaplii_init`. Works with any MCP-compatible client.
+The MCP server exposes 52 tools via the [Model Context Protocol](https://modelcontextprotocol.io/). One of them, `snaplii_submit_api_key`, is callable only by the host's secure card, and Instinct hides it together with `snaplii_init`. Works with any MCP-compatible client.
 
-Eleven of the tools are the [phone connection](#phone-quick-start), one for each `snaplii agent` command: `snaplii_agent_connect`, `snaplii_agent_connection`, `snaplii_agent_disconnect`, `snaplii_agent_balance`, `snaplii_agent_catalog`, `snaplii_agent_buy`, `snaplii_agent_order`, `snaplii_agent_order_continue` (the command's `--continue`), `snaplii_agent_top_up`, `snaplii_agent_top_up_status` and `snaplii_agent_top_up_cancel`. They share the CLI's phone connection: a user connected in one is connected in the other. Connecting takes two calls, because a tool call cannot wait for the user as long as a command does: `snaplii_agent_connect` with `agent` and `phone` returns the `match_code` to tell the user, and the same tool without `phone` waits for their approval. Instinct hides these eleven too, and the remote MCP server does not have them.
+Twenty-six of the tools are the [phone connection](#phone-quick-start), one for each `snaplii agent` command: `snaplii_agent_connect`, `snaplii_agent_connection`, `snaplii_agent_disconnect`, `snaplii_agent_balance`, `snaplii_agent_catalog`, `snaplii_agent_buy`, `snaplii_agent_order`, `snaplii_agent_order_continue` (the command's `--continue`), `snaplii_agent_orders`, `snaplii_agent_card`, `snaplii_agent_top_up`, `snaplii_agent_top_up_status`, `snaplii_agent_top_up_cancel`, the eight `snaplii_agent_billpay_*` tools and the five `snaplii_agent_transfer_*` tools, which take the arguments of `snaplii_billpay_*` and `snaplii_transfer_*` and need no API key. They share the CLI's phone connection: a user connected in one is connected in the other. Connecting takes two calls, because a tool call cannot wait for the user as long as a command does: `snaplii_agent_connect` with `agent` and `phone` returns the `match_code` to tell the user, and the same tool without `phone` waits for their approval. Instinct hides these twenty-six too, and the remote MCP server does not have them.
 
 #### Step 1: Install dependencies
 
@@ -544,6 +557,7 @@ In Instinct, skip this step and follow the **Instinct** instructions under Step 
 | `snaplii_dashboard` | Owned card inventory summary |
 | `snaplii_billpay_*` | Canada only: `payees`, `detail`, `history`, `save`, `vouchers`, `quote`, `pay`, `result` |
 | `snaplii_transfer_*` | P2P transfers: `create` (cancellable ~5 min, then auto-sends), `cancel`, `finish` (send now), `status`, `list` |
+| `snaplii_agent_billpay_*`, `snaplii_agent_transfer_*` | The same bill pay and transfer tools through the phone connection: no API key, within the connection's daily limit |
 
 The local server also offers one MCP prompt, `snaplii_autopilot`, which carries the end-to-end buy, redeem, and order flow for hosts that can drive a browser.
 
@@ -657,7 +671,7 @@ The registration points at `~/.snaplii-env/bin/snaplii-mcp`. Clone the release a
 
 - **Customer consent.** In merchant autopilot, show the brand, card amount and quote, then wait for the customer’s explicit approval before buying. Get fresh approval if the quote changes. After applying the card at checkout, confirm the final order with the customer before placing it. The card remains in the customer’s wallet if checkout fails.
 - **Credentials.** The phone connection token stays in the system keychain or the supported private local store. An API key can be entered on Snaplii’s hosted sign-in page, in a secure host card or vault, or at the terminal’s hidden prompt. The local MCP fallback `snaplii_init` passes the key through the model once. Prefer a secure entry method when available.
-- **Payment outcomes.** For phone orders, use the original order ID or idempotency key. An unclear bill payment with a `paymentNo` can be checked with `snaplii billpay result`. Without that number, reconcile the bill in the app before submitting another payment. Reuse the original idempotency key for a transfer in `CREATING`.
+- **Payment outcomes.** For phone orders, use the original order ID or idempotency key. An unclear bill payment with a `paymentNo` can be checked with `snaplii agent billpay result` (`snaplii billpay result` with an API key). Without that number, reconcile the bill in the app before submitting another payment. Reuse the original idempotency key for a transfer in `CREATING`.
 - **Card details.** Card numbers, PINs and redemption codes are sensitive. Enter the code at the merchant checkout. Share it in chat only when the user has chosen to redeem the card themselves.
 
 ## License

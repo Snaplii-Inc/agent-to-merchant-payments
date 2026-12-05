@@ -147,6 +147,23 @@ def test_vault_success_caches_token_and_country(vault_client, monkeypatch):
     )
 
 
+def test_at_the_default_gateway_muse_still_sends_the_key_to_the_host_it_is_bound_to(vault_client, monkeypatch):
+    # Muse releases the stored key only to aipayment.snaplii.com. The session that comes back is
+    # used at ai.snaplii.com, the same gateway under its current name.
+    client = GatewayClient("https://ai.snaplii.com", vault_client._config)
+    opener = _mock_response(monkeypatch, 200, b'{"access_token":"jwt-1","expires_in":600}')
+
+    client.login_via_vault("agent-1")
+
+    request = opener.call_args.args[0]
+    assert request.full_url == "https://aipayment.snaplii.com/v2/auth/token"
+    sys.modules["synthetic_muse_helper"].add_surrogate_to_request.assert_called_once_with(
+        request, "custom.snaplii", allowed_hosts=("aipayment.snaplii.com",),
+    )
+    assert client._config.get_cached_token(origin="https://ai.snaplii.com") == "jwt-1"
+    client._http.close()
+
+
 def test_vault_success_without_token_is_rejected(vault_client, monkeypatch):
     _mock_response(monkeypatch, 200, b'{}')
     with pytest.raises(GatewayApiError) as exc:
@@ -207,6 +224,7 @@ def test_vault_init_saves_agent_id_only_after_success(
 @pytest.mark.parametrize("url", [
     "http://localhost:8080", "https://aipayment.snaplii.com.evil.example",
     "https://aipayment.snaplii.com:444", "https://aipayment.snaplii.com/prefix",
+    "https://ai.snaplii.com.evil.example", "https://ai.snaplii.com:444", "https://ai.snaplii.com/prefix",
     "https://aipay.stage.snaplii.com",
 ])
 def test_vault_rejects_origin_before_loading_credentials(vault_client, url, monkeypatch):

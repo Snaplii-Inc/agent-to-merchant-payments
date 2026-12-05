@@ -20,7 +20,7 @@ from snaplii import cli
 from snaplii.config_store import ConfigStore
 from snaplii.exceptions import ConfigError
 
-PROD = "https://aipayment.snaplii.com"
+PROD = "https://ai.snaplii.com"
 STAGING = "https://aipay.stage.snaplii.com"
 KEY = "snp_sk_live_syntheticapikey00000000000000000"
 

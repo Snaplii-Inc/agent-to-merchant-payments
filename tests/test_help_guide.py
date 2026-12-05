@@ -45,18 +45,36 @@ ALL_TASKS = flat("\n".join(guide.render_task(task) for task in guide.TASKS))
 COMMANDS = sorted(command_paths(cli.main) - {"help"})
 
 
+def gives(text, path):
+    """Whether a task's text gives the command: in full, or, for a bill pay or transfer command of
+    the API key, by giving the phone connection's command and saying the API key's is the same
+    without `agent`."""
+    return f"snaplii {path}" in text or (f"snaplii agent {path}" in text and guide.SAME_WITHOUT_AGENT in text)
+
+
 @pytest.mark.parametrize("path", COMMANDS)
 def test_a_task_gives_every_command_the_cli_has(path):
     # A command that exists but is in no task is one an agent cannot find.
-    assert f"snaplii {path}" in ALL_TASKS, path
+    assert any(gives(flat(task.text), path) for task in guide.TASKS), path
 
 
 @pytest.mark.parametrize("path", COMMANDS)
 def test_the_overview_leads_to_every_command(path):
     # The one screen lists each command under a task, and that task's page gives it in full.
-    listed = [task for task in guide.TASKS if path in task.commands]
+    listed = [task for task in guide.TASKS if path in task.commands or f"agent {path}" in task.commands]
     assert listed, path
-    assert all(f"snaplii {path}" in flat(task.text) for task in listed), path
+    assert all(gives(flat(task.text), path) for task in listed), path
+
+
+@pytest.mark.parametrize("name, group", [("bill", "billpay"), ("send", "transfer")])
+def test_bill_pay_and_transfers_give_the_phone_connection_in_full_and_the_api_key_in_one_line(name, group):
+    task = guide.task_named(name)
+    assert all(command.startswith(f"agent {group} ") for command in task.commands)
+    text = flat(task.text)
+    assert f"With an API key: {guide.SAME_WITHOUT_AGENT}" in text
+    # Neither is a deprecated task: the API key's commands stay, and nothing calls them deprecated.
+    assert "deprecated" not in text.lower() and "deprecated" not in task.title.lower()
+    assert "counts toward the agent's daily limit" in text
 
 
 def test_no_task_lists_a_command_the_cli_does_not_have():
@@ -70,6 +88,7 @@ def test_no_task_lists_a_command_the_cli_does_not_have():
     (("browse tags", "browse brand", "smart cashback", "agent catalog"),
      "browse: tags, brand; smart cashback; agent catalog"),
     (("update",), "update"),
+    (("agent billpay payees", "agent billpay pay", "agent balance"), "agent billpay: payees, pay; agent balance"),
 ])
 def test_commands_of_one_group_are_named_once_by_the_group(commands, shown):
     assert guide.commands_in_short(commands) == shown
@@ -185,11 +204,11 @@ def test_buying_keeps_the_rules_that_cost_money():
 
 def test_bill_pay_gives_the_order_and_what_cannot_be_undone():
     text = task_text("bill")
-    order = [text.index(f"snaplii billpay {step}") for step in
+    order = [text.index(f"snaplii agent billpay {step}") for step in
              ("payees", "detail", "save", "vouchers", "quote", "pay --pay-code", "result")]
     assert order == sorted(order)
     for needle in ("`accountRegex`", "PAY_CODE", "cannot be undone", "`you_pay` above 0",
-                   "Do not pay again on a guess"):
+                   "Do not pay again on a guess", "A `refused` answer"):
         assert needle in text, needle
 
 
@@ -197,7 +216,8 @@ def test_sending_money_keeps_the_undo_window_and_the_same_key():
     text = task_text("send")
     for needle in ("`auto_finish_at`", "`to_phone_masked`", "`cross_currency_notice`", "about 5 minutes",
                    "only when the user asked to send now", "--idempotency-key",
-                   "A new key can send the money twice", "--timeout 330", "never guess one"):
+                   "A new key can send the money twice", "--timeout 330", "never guess one",
+                   "the key's scope must include P2P or ALL"):
         assert needle in text, needle
 
 
@@ -286,11 +306,34 @@ def test_a_deprecated_api_key_command_says_so_and_names_its_replacement(words, r
     assert "deprecated" in text.lower() and f"`{replacement}`" in text, text
 
 
-@pytest.mark.parametrize("words", [["billpay"], ["transfer"], ["giftcard"], ["smart", "dashboard"]])
+@pytest.mark.parametrize("words", [["giftcard"], ["smart", "dashboard"]])
 def test_a_command_only_a_key_can_run_says_it_needs_one(words):
     result = CliRunner().invoke(cli.main, [*words, "--help"])
     assert result.exit_code == 0, result.output
-    assert "Needs an API key" in result.output or "must include P2P" in result.output
+    assert "Needs an API key" in result.output
+
+
+# Bill pay and transfers are not deprecated (2026-12-04): the phone connection has the same
+# commands under `snaplii agent`, and the API key's commands say so without calling themselves deprecated.
+@pytest.mark.parametrize("group", ["billpay", "transfer"])
+def test_bill_pay_and_transfers_with_a_key_name_the_phone_connections_commands(group):
+    with_a_key = flat(CliRunner().invoke(cli.main, [group, "--help"]).output)
+    by_phone = flat(CliRunner().invoke(cli.main, ["agent", group, "--help"]).output)
+
+    assert "with an API key" in with_a_key and f"`snaplii agent {group} ...`" in with_a_key
+    assert "with the phone connection" in by_phone and "daily limit" in by_phone
+    for help_text in (with_a_key, by_phone):
+        assert "deprecated" not in help_text.lower()
+        assert "has no bill pay" not in help_text and "has no transfers" not in help_text
+
+
+@pytest.mark.parametrize("words", [["init"], ["balance"], ["quote"], ["purchase"], ["browse"], ["giftcard"],
+                                   ["smart"]])
+def test_no_api_key_command_gives_bill_pay_or_transfers_as_a_reason_for_a_key(words):
+    help_text = flat(CliRunner().invoke(cli.main, [*words, "--help"]).output)
+    assert ("API-key sign-in is deprecated: use it only for cards bought outside the phone connection, or when "
+            "the user asks for a key.") in help_text
+    assert "bill pay, transfers" not in help_text
 
 
 def test_the_cli_lists_the_deprecated_commands_as_deprecated():

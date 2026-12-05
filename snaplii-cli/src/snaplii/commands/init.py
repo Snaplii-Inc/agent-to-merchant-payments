@@ -34,8 +34,8 @@ def _require_valid_agent_id(agent_id: str) -> None:
 def init_cmd(ctx, agent_id, vault_auth, legacy_auth):
     """API-key login (deprecated); use `snaplii agent connect`.
 
-    API-key sign-in is deprecated: use it only for bill pay, transfers or cards bought
-    outside the phone connection, or when the user asks for a key.
+    API-key sign-in is deprecated: use it only for cards bought outside the phone
+    connection, or when the user asks for a key.
 
     API key is read from hidden stdin input — never passed as a CLI argument
     to avoid exposure in shell history and process listings.

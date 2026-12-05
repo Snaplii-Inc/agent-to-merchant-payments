@@ -58,6 +58,19 @@ PHONE_CONNECTION_OPERATIONS = [
     "agent top-up 10",
     "agent top-up-status top-up-1",
     "agent top-up-cancel top-up-1",
+    "agent billpay payees",
+    "agent billpay detail --payee-code payee",
+    "agent billpay history --payee-code payee",
+    "agent billpay save --payee-code payee --first-name Test --last-name User --amount 10 --account account",
+    "agent billpay vouchers --pay-code bill --price 10",
+    "agent billpay quote --pay-code bill --price 10",
+    "agent billpay pay --pay-code bill --price 10",
+    "agent billpay result --payment-no payment",
+    "agent transfer create --to-phone +14165550123 --amount 10",
+    "agent transfer cancel --order-no order",
+    "agent transfer finish --order-no order",
+    "agent transfer status --order-no order",
+    "agent transfer list",
 ]
 # The same in the MCP server: the tool of each of those commands, and of `agent order --continue`.
 PHONE_CONNECTION_TOOLS = [
@@ -72,6 +85,20 @@ PHONE_CONNECTION_TOOLS = [
     ("snaplii_agent_top_up", {"amount": "10"}),
     ("snaplii_agent_top_up_status", {"top_up_id": "top-up-1"}),
     ("snaplii_agent_top_up_cancel", {"top_up_id": "top-up-1"}),
+    ("snaplii_agent_billpay_payees", {}),
+    ("snaplii_agent_billpay_detail", {"payee_code": "payee"}),
+    ("snaplii_agent_billpay_history", {"payee_code": "payee"}),
+    ("snaplii_agent_billpay_save", {"payee_code": "payee", "first_name": "Test", "last_name": "User",
+                                    "amount": "10", "account": "account"}),
+    ("snaplii_agent_billpay_vouchers", {"pay_code": "bill", "price": "10"}),
+    ("snaplii_agent_billpay_quote", {"pay_code": "bill", "price": "10"}),
+    ("snaplii_agent_billpay_pay", {"pay_code": "bill", "price": "10"}),
+    ("snaplii_agent_billpay_result", {"payment_no": "payment"}),
+    ("snaplii_agent_transfer_create", {"to_phone": "+14165550123", "amount": "10"}),
+    ("snaplii_agent_transfer_cancel", {"order_no": "order"}),
+    ("snaplii_agent_transfer_finish", {"order_no": "order"}),
+    ("snaplii_agent_transfer_status", {"order_no": "order"}),
+    ("snaplii_agent_transfer_list", {}),
 ]
 
 
@@ -103,8 +130,16 @@ def test_business_auth_matrix_covers_all_registered_entrypoints():
 
     local_cli = {"help", "update", "init", "agent connect",
                  "config set", "config show", "config doctor", "config clear"}
-    phone_connection = {" ".join(command.split(" ")[:2]) for command in PHONE_CONNECTION_OPERATIONS}
-    assert leaves(cli.main) - local_cli == (
+    registered = leaves(cli.main)
+
+    def command_of(invocation):
+        """`agent billpay pay --pay-code bill` runs "agent billpay pay"; `agent order order-1` runs "agent order"."""
+        words = invocation.split(" ")
+        return next(" ".join(words[:count]) for count in (3, 2) if " ".join(words[:count]) in registered)
+
+    phone_connection = {command_of(invocation) for invocation in PHONE_CONNECTION_OPERATIONS}
+    assert len(phone_connection) == len(PHONE_CONNECTION_OPERATIONS)
+    assert registered - local_cli == (
         {command.split(" --", 1)[0] for command, _, _ in OPERATIONS} | phone_connection)
     # snaplii_agent_connect is the phone connection's sign-in, and a disconnect with no connection
     # has nothing to end: neither is a business operation.

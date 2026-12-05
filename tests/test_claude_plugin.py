@@ -61,4 +61,4 @@ def test_readme_says_what_the_plugin_runs_and_sends():
     readme = (PLUGIN / "README.md").read_text()
     for heading in ("## What this plugin runs, sends and fetches", "### Where it works"):
         assert heading in readme
-    assert "aipayment.snaplii.com" in readme
+    assert "`ai.snaplii.com`" in readme

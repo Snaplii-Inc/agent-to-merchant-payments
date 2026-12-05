@@ -157,9 +157,12 @@ class ConnectedAgent:
             raise_if_not_signed_in(e, self._client, self._store, self._actions)
             if e.body.get("code") == "reconnect-needed":
                 # The agent's token still signs the agent in, but its access to Snaplii is gone.
-                raise ConnectError(
-                    "This agent's access to Snaplii has ended or was never set up. " + connect_hint(self._actions))
+                raise ConnectError(self._access_to_snaplii_ended(e)) from e
             raise
+
+    def _access_to_snaplii_ended(self, refusal: GatewayApiError) -> str:
+        """What the agent is told when the gateway answers `reconnect-needed`."""
+        return "This agent's access to Snaplii has ended or was never set up. " + connect_hint(self._actions)
 
 
 @click.command("balance")

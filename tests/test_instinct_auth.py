@@ -43,6 +43,9 @@ def test_explicit_environment_returns_sorted_names_only():
 
 
 @pytest.mark.parametrize("base_url,entry", [
+    ("https://ai.snaplii.com", "Snaplii API Key"),
+    ("https://ai.snaplii.com/", "Snaplii API Key"),
+    # The production gateway under its former name keeps the same entry.
     ("https://aipayment.snaplii.com", "Snaplii API Key"),
     ("https://aipayment.snaplii.com/", "Snaplii API Key"),
     ("https://aipay.stage.snaplii.com", "Snaplii API Key aipay.stage.snaplii.com"),

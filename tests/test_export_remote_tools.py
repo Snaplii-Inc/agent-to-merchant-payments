@@ -22,6 +22,8 @@ NOT_REMOTE |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_age
                "snaplii_agent_balance", "snaplii_agent_catalog", "snaplii_agent_buy", "snaplii_agent_order",
                "snaplii_agent_order_continue", "snaplii_agent_orders", "snaplii_agent_card",
                "snaplii_agent_top_up", "snaplii_agent_top_up_status", "snaplii_agent_top_up_cancel"}
+# Its bill pay and transfer tools: the remote server has the same calls as BILL_PAY and TRANSFER.
+NOT_REMOTE |= {name.replace("snaplii_", "snaplii_agent_", 1) for name in BILL_PAY + TRANSFER}
 
 BILL_NOT_CAPPED = "bill payments are not subject to it"
 
