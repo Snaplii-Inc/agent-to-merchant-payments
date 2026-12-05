@@ -177,6 +177,30 @@ def test_corrupt_config_is_not_overwritten(tmp_path):
     assert store.path.read_text() == "not json"
 
 
+@pytest.mark.parametrize("signed_in_at, called_at", [
+    ("https://aipayment.snaplii.com", "https://ai.snaplii.com"),
+    ("https://ai.snaplii.com", "https://aipayment.snaplii.com"),
+])
+def test_a_session_from_productions_other_name_is_still_valid(tmp_path, monkeypatch, signed_in_at, called_at):
+    # ai.snaplii.com and aipayment.snaplii.com are one gateway; staging and any other are not.
+    monkeypatch.setenv("SNAPLII_ALLOW_INSECURE", "1")
+    store = _store_no_keyring(tmp_path)
+    store.commit_session("session-a", 604800, agent_id="agent-a", auth_method="api_key", token_origin=signed_in_at)
+    assert store.get_cached_token(origin=called_at) == "session-a"
+    assert store.auth_status(origin=called_at)["has_valid_token"] is True
+    assert store.get_cached_token(origin="https://aipay.stage.snaplii.com") is None
+    assert store.get_cached_token(origin="https://ai.snaplii.com.evil.example") is None
+
+
+def test_a_staging_session_is_not_valid_at_production(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNAPLII_ALLOW_INSECURE", "1")
+    store = _store_no_keyring(tmp_path)
+    store.commit_session("session-a", 604800, agent_id="agent-a", auth_method="api_key",
+                         token_origin="https://aipay.stage.snaplii.com")
+    assert store.get_cached_token(origin="https://ai.snaplii.com") is None
+    assert store.get_cached_token(origin="https://aipayment.snaplii.com") is None
+
+
 def test_committed_session_is_origin_bound_and_conditionally_cleared(tmp_path, monkeypatch):
     monkeypatch.setenv("SNAPLII_ALLOW_INSECURE", "1")
     store = _store_no_keyring(tmp_path)

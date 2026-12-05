@@ -165,17 +165,20 @@ def test_manual_install_snippet_runs_and_refuses_an_unset_directory(tmp_path):
         assert done.returncode == 0, done.stderr
     for name in ("snaplii-cli", "snaplii-autopilot"):
         assert (tmp_path / "skills" / name / "SKILL.md").is_file()
+        # The SKILL.md leads to the core, so the core has to arrive with it.
+        assert (tmp_path / "skills" / name / f"{name}_en.md").is_file()
         assert not any(p.name.startswith("clawhub-") for p in (tmp_path / "skills" / name).iterdir())
 
 
 # Codex review, 2026-10-10: reinstall, recovery and update paths.
 
-SKILL = (Path(__file__).resolve().parents[1] / "clawhub-publish" / "SKILL.md").read_text()
+# The core of the skill, as the standalone folder holds it beside its SKILL.md.
+SKILL = (Path(__file__).resolve().parents[1] / "clawhub-publish" / "snaplii-cli_en.md").read_text()
 
 
 def test_skill_prefers_the_installer_cli_over_path():
-    path_section = SKILL.split("**PATH handling (Bash mode).**", 1)[1].split("## Decision Flow", 1)[0]
-    assert path_section.index("~/.snaplii-env/bin/snaplii") < path_section.index("which snaplii")
+    install = SKILL.split("## Install", 1)[1]
+    assert install.index("~/.snaplii-env/bin/snaplii") < install.index("which snaplii")
 
 
 def test_existing_mcp_registration_must_match_the_report():
@@ -196,5 +199,8 @@ def test_instinct_checks_the_vault_before_connecting():
 
 
 def test_skill_update_uses_a_new_release_tag():
-    step0 = SKILL.split("### Step 0", 1)[1].split("### Step 1", 1)[0]
-    assert "new release tag" in step0 and "snaplii-src" in step0 and "re-run the installer" not in step0
+    # The skill points to `snaplii help update`; the guide says how.
+    from snaplii import guide
+    assert "`snaplii help update`" in SKILL
+    how = " ".join(guide.task_named("update").text.split())
+    assert "new release tag" in how and "snaplii-src" in how and "re-run the installer" not in how

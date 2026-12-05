@@ -12,12 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from snaplii import auth
+from snaplii import auth, guide
 
 ROOT = Path(__file__).resolve().parents[1]
 README = (ROOT / "README.md").read_text()
-CLI_SKILL = (ROOT / "skills/snaplii-cli.md").read_text()
-AUTOPILOT = (ROOT / "skills/snaplii-autopilot.md").read_text()
+# The source every agent's SKILL.md is built from (scripts/build_skills.py), and one built file.
+CLI_SKILL = (ROOT / "skills/snaplii-cli_en.md").read_text()
+AUTOPILOT = (ROOT / "clawhub-autopilot/snaplii-autopilot_en.md").read_text()
 
 
 def _components():
@@ -104,7 +105,7 @@ def test_skill_text_never_carries_a_machine_path(monkeypatch):
     monkeypatch.setattr(auth, "cli_executable", lambda: "/home/someone/.snaplii-env/bin/snaplii")
     block = auth.render_auth_skill_block()
     assert "/home/someone" not in block
-    assert "snaplii --base-url https://aipayment.snaplii.com init --vault-auth" in block
+    assert "snaplii --base-url https://ai.snaplii.com init --vault-auth" in block
 
 
 def test_readme_says_relayed_argv_may_be_an_absolute_path():
@@ -115,26 +116,25 @@ def test_readme_says_relayed_argv_may_be_an_absolute_path():
 # 3. the skill finds the installer's CLI and updates through the installer
 
 def test_cli_skill_looks_in_the_installer_environment_first():
-    path_section = CLI_SKILL.split("**PATH handling (Bash mode).**", 1)[1].split("## Decision Flow", 1)[0]
-    assert "~/.snaplii-env/bin" in path_section
-    assert "%USERPROFILE%\\.snaplii-env\\Scripts" in path_section
-    assert path_section.index("~/.snaplii-env/bin") < path_section.index("~/.local/bin")
+    install = CLI_SKILL.split("## Install", 1)[1]
+    assert "~/.snaplii-env/bin/snaplii" in install
+    assert "%USERPROFILE%\\.snaplii-env\\Scripts" in install
+    # A `snaplii` on PATH may be an older install: the installer's own CLI is named first.
+    assert install.index("~/.snaplii-env/bin/snaplii") < install.index("which snaplii")
+    assert "may be an older install" in install
 
 
 def test_cli_skill_installs_and_updates_through_the_installer():
-    prerequisites = CLI_SKILL.split("## Prerequisites", 1)[1].split("You help users", 1)[0]
-    assert "scripts/install.py" in prerequisites and "pip install -U snaplii-cli" not in prerequisites
-    step0 = CLI_SKILL.split("### Step 0", 1)[1].split("### Step 1", 1)[0]
-    assert "~/.snaplii-env" in step0 and "installer" in step0
+    install = CLI_SKILL.split("## Install", 1)[1]
+    assert "scripts/install.py" in install and "pip install -U snaplii-cli" not in install
+    assert "snaplii help update" in install
+    # How to update is the CLI's to say: the skill only points there.
+    update = guide.task_named("update").text
+    assert "~/.snaplii-env" in update and "installer" in update
 
 
 def test_autopilot_names_the_installer_cli():
     assert "~/.snaplii-env/bin/snaplii" in AUTOPILOT
-
-
-def test_skill_copies_stay_identical():
-    assert (ROOT / "skills/snaplii-cli.md").read_bytes() == (ROOT / "clawhub-publish/SKILL.md").read_bytes()
-    assert (ROOT / "skills/snaplii-autopilot.md").read_bytes() == (ROOT / "clawhub-autopilot/SKILL.md").read_bytes()
 
 
 # 5. README: uninstall, requirements, flags, sessions

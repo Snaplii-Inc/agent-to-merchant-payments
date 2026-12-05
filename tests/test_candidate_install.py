@@ -84,8 +84,8 @@ def test_built_candidate_contains_only_delivery_files_and_no_dialog_status(tmp_p
     assert set(manifest) == {"version", "source_revision", "working_tree_modified", "sha256"}
     version = manifest["version"]
     expected = {
-        "install.py", "INSTALL.md", "skills/snaplii-cli/SKILL.md",
-        "skills/snaplii-autopilot/SKILL.md",
+        "install.py", "INSTALL.md", "skills/snaplii-cli/SKILL.md", "skills/snaplii-cli/snaplii-cli_en.md",
+        "skills/snaplii-autopilot/SKILL.md", "skills/snaplii-autopilot/snaplii-autopilot_en.md",
         f"wheels/snaplii_cli-{version}-py3-none-any.whl",
         f"wheels/snaplii_mcp-{version}-py3-none-any.whl",
     }

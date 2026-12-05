@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import server
+from snaplii import guide
 from snaplii.cards import APIKEY_CARD_HTML
 from snaplii.commands import billpay, purchase
 
@@ -127,8 +128,10 @@ def _surfaces():
         "giftcard_detail tool": tools["snaplii_giftcard_detail"],
         "cli purchase help": purchase.purchase_cmd.help,
         "cli billpay pay help": billpay.pay_cmd.help,
-        "cli skill": (ROOT / "clawhub-publish/SKILL.md").read_text(),
-        "autopilot skill": (ROOT / "clawhub-autopilot/SKILL.md").read_text(),
+        # What `snaplii help` and `snaplii help TASK` print: the skills send the agent there.
+        "cli guide": "\n".join([guide.render_guide(), *map(guide.render_task, guide.TASKS)]),
+        "cli skill": (ROOT / "clawhub-publish/snaplii-cli_en.md").read_text(),
+        "autopilot skill": (ROOT / "clawhub-autopilot/snaplii-autopilot_en.md").read_text(),
         "README": (ROOT / "README.md").read_text(),
         "claude desktop": (ROOT / "claude-desktop/PROJECT_INSTRUCTIONS.md").read_text(),
         "plugin README": (ROOT / "clawhub-plugin/README.md").read_text(),
@@ -145,6 +148,7 @@ def test_agent_text_carries_no_confirmation_directives():
 FACTS = {
     "server instructions": ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"),
     "cli skill": ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"),
+    "cli guide": ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"),
     "autopilot skill": ("prepaid", "daily limit"),
     "README": ("prepaid", "daily limit", "revoc", "cannot be undone", "5 minutes"),
     "claude desktop": ("prepaid", "daily limit", "cannot be undone"),
@@ -203,12 +207,13 @@ def _limit_surfaces(monkeypatch):
         "instinct connect": asyncio.run(server._instinct_connect({"eid": "a" * 32}))["message"],
         "connect card": APIKEY_CARD_HTML,
         "cli billpay pay help": billpay.pay_cmd.help,
+        "cli guide": guide.render_guide(),  # the one screen every agent reads first
     }
     for relative in ("README.md", "snaplii-cli/README.md", "claude-desktop/PROJECT_INSTRUCTIONS.md",
-                     "clawhub-plugin/README.md", "skills/snaplii-cli.md", "skills/snaplii-autopilot.md",
-                     "clawhub-publish/SKILL.md", "clawhub-autopilot/SKILL.md",
-                     "claude-plugin/skills/snaplii-cli/SKILL.md", "claude-plugin/skills/snaplii-autopilot/SKILL.md",
-                     "cursor-plugin/skills/snaplii-cli/SKILL.md", "cursor-plugin/skills/snaplii-autopilot/SKILL.md",
+                     "clawhub-plugin/README.md", "skills/snaplii-cli_en.md", "skills/snaplii-autopilot_en.md",
+                     "clawhub-publish/snaplii-cli_en.md", "clawhub-autopilot/snaplii-autopilot_en.md",
+                     "claude-plugin/skills/snaplii-cli/snaplii-cli_en.md", "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
+                     "cursor-plugin/skills/snaplii-cli/snaplii-cli_en.md", "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
                      "claude-plugin/README.md", "cursor-plugin/README.md"):
         surfaces[relative] = (ROOT / relative).read_text()
     return surfaces
@@ -229,13 +234,12 @@ def test_no_local_text_puts_bill_payments_under_the_key_daily_limit(monkeypatch)
 
 
 def test_autopilot_keeps_its_final_order_gate():
-    skill = (ROOT / "clawhub-autopilot/SKILL.md").read_text()
+    skill = (ROOT / "clawhub-autopilot/snaplii-autopilot_en.md").read_text()
     assert "Place Order" in skill and 'explicit "yes"' in skill
     assert "CONFIRM (final order)" in server._AUTOPILOT_WORKFLOW
-    for relative in ("skills/snaplii-autopilot.md", "clawhub-autopilot/SKILL.md"):
-        assert "Confirm & buy" not in (ROOT / relative).read_text()
-    assert (ROOT / "skills/snaplii-autopilot.md").read_bytes() == (ROOT / "clawhub-autopilot/SKILL.md").read_bytes()
-    assert (ROOT / "skills/snaplii-cli.md").read_bytes() == (ROOT / "clawhub-publish/SKILL.md").read_bytes()
+    # Every agent's autopilot skill is built from the one source (tests/test_skill_sources.py).
+    source = (ROOT / "skills/snaplii-autopilot_en.md").read_text()
+    assert "Place Order" in source and "Confirm & buy" not in source
 
 
 def test_an_ambiguous_purchase_is_checked_before_buying_again():
@@ -243,10 +247,12 @@ def test_an_ambiguous_purchase_is_checked_before_buying_again():
     # recover from a lost or 5xx purchase points it at the owned cards first.
     surfaces = _surfaces()
     for name, needle in (("purchase tool", "check snaplii_giftcard_list for the new card before calling this again"),
-                         ("cli skill", "run `snaplii giftcard list` (every page) and look for the new card before buying again"),
+                         ("cli guide", "Look for the new card in `snaplii giftcard list` (every page) before buying again"),
                          ("plugin README", "check `snaplii_giftcard_list` for the new card before buying again")):
-        assert needle in surfaces[name], name
-    assert "Ask the user to wait a moment and try again" not in surfaces["cli skill"]
+        assert needle in " ".join(surfaces[name].split()), name
+    assert "Ask the user to wait a moment and try again" not in surfaces["cli guide"]
+    # The skill itself says only that an unknown outcome is settled before paying again.
+    assert "A payment whose outcome is unknown may have gone through" in surfaces["cli skill"]
 
 
 # ── read tools: paging and response shapes ───────────────────────────────────
@@ -294,7 +300,7 @@ def test_balance_accepts_a_top_level_balance(monkeypatch):
 def test_skills_keep_the_key_out_of_the_agents_shell():
     # Raw-key CLI login is the user's to run; an agent that pipes a key into
     # `snaplii init` puts it through the model.
-    for relative in ("clawhub-publish/SKILL.md", "clawhub-autopilot/SKILL.md"):
+    for relative in ("clawhub-publish/snaplii-cli_en.md", "clawhub-autopilot/snaplii-autopilot_en.md"):
         text = " ".join((ROOT / relative).read_text().split())
         assert "explicitly chosen input method" not in text, relative
         assert ("Never pass the key yourself: not through your shell tool, stdin, a heredoc, "

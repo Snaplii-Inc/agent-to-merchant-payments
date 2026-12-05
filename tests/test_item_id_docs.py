@@ -9,6 +9,7 @@ import pytest
 from click.testing import CliRunner
 
 import server
+from snaplii import exceptions, guide
 from snaplii.commands.purchase import purchase_cmd
 from snaplii.commands.quote import quote_cmd
 
@@ -20,18 +21,27 @@ def flat(text):
     return " ".join(text.split())
 
 
-@pytest.mark.parametrize("relative, rules_heading", [
-    ("skills/snaplii-cli.md", "## Important Rules"),
-    ("clawhub-publish/SKILL.md", "## Important Rules"),
-    ("skills/snaplii-autopilot.md", "## Rules"),
-    ("clawhub-autopilot/SKILL.md", "## Rules"),
+# The skills carry no procedure: they send the agent to `snaplii help`, so the guide is where the
+# rule is stated for an agent that buys through the CLI.
+BUY_GUIDE = flat(guide.task_named("buy").text)
+
+
+def test_the_guide_states_the_item_id_format_where_cards_are_bought():
+    assert FORMAT in BUY_GUIDE and "verbatim" in BUY_GUIDE
+    assert "A well-formed ID of another card buys that card" in BUY_GUIDE
+    assert "check the quote's `brand_name` before you purchase" in BUY_GUIDE
+    # The phone connection buys with an item_id too, taken from its own catalog.
+    assert "copied verbatim from `browse brand` or `agent catalog`" in BUY_GUIDE
+    assert "item_id" in flat(guide.task_named("find").text)
+
+
+@pytest.mark.parametrize("relative", [
+    "clawhub-publish/snaplii-cli_en.md", "claude-plugin/skills/snaplii-cli/snaplii-cli_en.md", "cursor-plugin/skills/snaplii-cli/snaplii-cli_en.md",
+    "clawhub-autopilot/snaplii-autopilot_en.md", "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
+    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
 ])
-def test_skills_make_the_item_id_format_a_rule_and_repeat_it_where_cards_are_bought(relative, rules_heading):
-    text = (ROOT / relative).read_text()
-    rules = flat(text.split(rules_heading, 1)[1].split("\n## ", 1)[0])
-    assert FORMAT in rules and "verbatim" in rules
-    flow = flat(text.split("## Decision Flow" if "snaplii-cli" in relative or "publish" in relative else "## Full Flow", 1)[1])
-    assert flow.count(FORMAT) >= 1 and "verbatim" in flow
+def test_every_skill_sends_the_agent_to_the_buying_guide(relative):
+    assert "`snaplii help buy`" in (ROOT / relative).read_text()
 
 
 def test_mcp_tools_and_instructions_state_the_item_id_format():
@@ -58,30 +68,24 @@ def test_readmes_state_the_item_id_format():
     assert FORMAT in package and "verbatim" in package
 
 
-@pytest.mark.parametrize("relative, rules_heading", [
-    ("skills/snaplii-cli.md", "## Important Rules"),
-    ("clawhub-publish/SKILL.md", "## Important Rules"),
-    ("skills/snaplii-autopilot.md", "## Rules"),
-    ("clawhub-autopilot/SKILL.md", "## Rules"),
-])
-def test_skills_rule_that_a_refused_card_is_rethought_and_retried(relative, rules_heading):
-    text = flat((ROOT / relative).read_text())
-    rules = flat(text.split(rules_heading, 1)[1].split(" ## ", 1)[0])
-    assert "rethink the parameters" in rules and "never resend the same values" in rules.lower()
+def test_a_refused_card_is_rethought_and_retried_once():
+    # The guide gives the rule in two lines; the error the CLI returns carries the steps.
     for code in ("invalid_item_id", "amount_out_of_range", "MCAP2107"):
-        assert code in rules, code
-    assert "item_check_unavailable" in text and "brand_name" in text
-    assert "refused again, stop and tell the user which brand and amount could not be bought" in rules
-    # MCAP2107 is a definite rejection at any HTTP status, never an unknown outcome.
-    assert "at any HTTP status" in text and "even with `MCAP2107`" not in text
-    assert "outcome: indeterminate" in text and "5xx` other than `MCAP2107`" in text
-    assert "needs no mention" in rules
-    if "snaplii-cli" in relative or "publish" in relative:
-        assert "one unchanged retry after `item_check_unavailable`" in text
+        assert code in BUY_GUIDE, code
+    assert "nothing was charged" in BUY_GUIDE and "retry once" in BUY_GUIDE
+    assert "If it is refused again, stop and tell the user" in BUY_GUIDE
+    # An unknown outcome is looked up, never bought again.
+    assert "Outcome indeterminate, or order status UNKNOWN: it may have gone through" in BUY_GUIDE
+    for hint in (exceptions._ITEM_RETRY_HINT, exceptions._AMOUNT_RETRY_HINT):
+        assert "Nothing was sent and nothing was charged" in hint and "Rethink the parameters" in hint
+        assert "refused again, stop and tell the user which brand and amount could not be bought" in hint
+    assert "copy the item_id of the chosen denomination verbatim" in exceptions._ITEM_RETRY_HINT
+    assert "do not resend the same item_id" in exceptions._ITEM_RETRY_HINT
     # An unreadable catalog is retried unchanged, not rethought.
-    assert "retry the same command once shortly, without changing anything" in text
-    # A missing brand name cannot send the agent round in circles.
-    assert "If `brand_name` is absent" in text or "If it is absent, rely on the brand you browsed" in text
+    unavailable = exceptions.ItemCheckUnavailableError("the catalog could not be read", item_id="CB1-CT1").to_dict()
+    assert unavailable["outcome"] == "not_sent"
+    assert "Run the same command once more in a moment" in unavailable["retry_hint"]
+    assert "Do not change the item_id" in unavailable["retry_hint"]
 
 
 def test_mcp_text_tells_the_agent_to_rethink_and_retry_and_check_the_brand():

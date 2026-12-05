@@ -11,10 +11,16 @@ from urllib.parse import urlsplit
 
 from snaplii.exceptions import ConfigError
 
-DEFAULT_ORIGIN = "https://aipayment.snaplii.com"
+DEFAULT_ORIGIN = "https://ai.snaplii.com"
+# The production gateway's name until 0.21: the same gateway, which still answers under it.
+FORMER_DEFAULT_ORIGIN = "https://aipayment.snaplii.com"
+PRODUCTION_ORIGINS = (DEFAULT_ORIGIN, FORMER_DEFAULT_ORIGIN)
 STAGING_ORIGIN = "https://aipay.stage.snaplii.com"
 # The only gateways that may receive an API key, a connect eid, or a connect page.
-LOGIN_ORIGINS = (DEFAULT_ORIGIN, STAGING_ORIGIN)
+LOGIN_ORIGINS = (*PRODUCTION_ORIGINS, STAGING_ORIGIN)
+# Where Muse's secure credential store sends the user's API key: Muse binds the stored key to
+# this host, so the exchange stays here. The session it returns works at either production name.
+MUSE_CREDENTIAL_ORIGIN = FORMER_DEFAULT_ORIGIN
 MUSE_HELPER = Path("/opt/hatch/skills/skill-creator/bin/dynamic_credentials.py")
 MUSE_SOCKET = Path("/run/hatch/auth/authd.sock")
 MUSE_MIN_APP_VERSION = "9.0.0.23.178"
@@ -24,8 +30,10 @@ MUSE_AUTH_INSTRUCTION = """Use the CLI for Meta Muse, before calling any card-be
 Muse-led first installation: when you actively carry out the user's first
 Snaplii skill installation, install the CLI and load the skill, then check
 snaplii config show for the intended gateway. Only when host=muse, you MUST
-immediately follow the connection flow below as the next installation step;
-no separate request to log in is needed. Honor an explicit install-only or
+immediately connect as the next installation step; no separate request to log
+in is needed. Connect by phone first (snaplii help connect). Follow the
+connection flow below when the phone connection is refused or the user asks
+for an API key. Honor an explicit install-only or
 defer-connection request, such as "install, but do not connect yet". Other or
 unrecognized hosts do not start connection merely because a skill was installed.
 
@@ -40,7 +48,8 @@ do not open another dialog or retry a cancelled attempt from a sibling workflow.
 This coordination uses available task context, not a persistent installation
 record or a cross-agent lock; do not claim guaranteed once-only execution.
 
-For installation-only connection, verify has_valid_token=true with config show,
+For installation-only connection, verify it (snaplii agent connection for a
+phone connection; has_valid_token=true with config show for an API key),
 report "Installed and connected", then stop. Do not add a balance query, purchase,
 bill payment, or transfer as an installation check. A connected session does not
 prove all business permissions. If connection fails, is denied, or is cancelled,
@@ -193,7 +202,7 @@ def detect_instinct() -> bool:
 
 def instinct_vault_entry(base_url: str) -> str:
     """Production keeps the plain entry name; other gateways never overwrite it."""
-    if normalize_base_url(base_url) == DEFAULT_ORIGIN:
+    if normalize_base_url(base_url) in PRODUCTION_ORIGINS:
         return INSTINCT_VAULT_ENTRY
     return INSTINCT_VAULT_ENTRY + " " + urlsplit(normalize_origin(base_url)).netloc
 
@@ -234,8 +243,15 @@ def render_auth_skill_block() -> str:
 
 ### When to connect
 
-A user request to connect (including "install and connect") or to perform any
-Snaplii business task starts the authentication gate below. In confirmed Muse,
+This section is the API-key path, which is deprecated. When a connection is
+needed, connect by phone first (`snaplii help connect`). Come here only when the
+task needs an API key (a card bought outside the phone connection), when the
+session has neither the CLI nor the `snaplii_agent_*` MCP tools, or when the user
+asks for an API key. An API-key session that is already set up is used only for
+those.
+
+From there, a user request to connect (including "install and connect") or to
+perform a Snaplii business task starts the authentication gate below. In confirmed Muse,
 also follow the Muse-led first-installation instructions in Meta Muse below.
 For other or unrecognized hosts, installation alone does not start connection.
 Updating, reinstalling, or merely reading/loading/copying the skill is not a
@@ -250,7 +266,7 @@ use its installer and retain the prerelease instead of replacing it from PyPI.
 1. Meta Muse uses the CLI path below. Other agents prefer available Snaplii MCP
    tools; otherwise use the CLI. Check `snaplii config show` for CLI operations or
    `snaplii_config_show` for MCP operations, using the same gateway as the task.
-2. Every Snaplii business operation requires `has_valid_token=true` (the JSON
+2. On this path, every Snaplii business operation requires `has_valid_token=true` (the JSON
    boolean): browsing, balance, gift-card lists/details, quotes, purchases,
    cashback calculations, dashboards, all bill-pay and transfer actions, including
    history, status, and cancellation. Read-only operations are not exempt.
@@ -418,6 +434,12 @@ def cli_executable() -> str:
     return "snaplii"
 
 
+def same_gateway(kept_origin: str | None, origin: str) -> bool:
+    """Whether a session or token kept for `kept_origin` may go to `origin`: the same origin, or
+    the production gateway under its former and its current name."""
+    return kept_origin == origin or (kept_origin in PRODUCTION_ORIGINS and origin in PRODUCTION_ORIGINS)
+
+
 def require_login_origin(base_url: str) -> str:
     """Return the gateway origin, or refuse when it is not a Snaplii gateway."""
     origin = normalize_origin(base_url)
@@ -429,9 +451,25 @@ def require_login_origin(base_url: str) -> str:
     return origin
 
 
+# A gateway on this machine (`make up` in snaplii-agent-gateway) may also take a phone connection.
+LOCAL_GATEWAY_HOSTS = ("localhost", "127.0.0.1")
+
+
+def require_agent_connect_origin(base_url: str) -> str:
+    """The gateway origin a phone connection (`snaplii agent connect`) may start at: the Snaplii
+    gateways that take a sign-in, or a gateway on this machine. Refuses any other."""
+    origin = normalize_origin(base_url)
+    if origin not in LOGIN_ORIGINS and urlsplit(origin).hostname not in LOCAL_GATEWAY_HOSTS:
+        raise ConfigError(
+            "The phone connection works only with the Snaplii gateways: %s (production) and %s "
+            "(staging), or a gateway on this machine. The configured gateway is %s. Change it with "
+            "`snaplii config set --base-url`, or remove SNAPLII_BASE_URL." % (DEFAULT_ORIGIN, STAGING_ORIGIN, origin))
+    return origin
+
+
 def validate_vault_origin(base_url: str) -> str:
     origin = normalize_origin(base_url)
-    if origin != DEFAULT_ORIGIN or urlsplit(base_url).path not in ("", "/"):
+    if origin not in PRODUCTION_ORIGINS or urlsplit(base_url).path not in ("", "/"):
         raise ConfigError("Secure credential authentication is allowed only at the Snaplii production HTTPS origin.")
     return origin
 
@@ -468,7 +506,7 @@ def build_auth_action(state: str, *, host: str, auth_method=None, origin=DEFAULT
                 "operation": {"credential_required": "ensure_api_key", "invalid_key": "replace_api_key",
                               "credential_lookup_failed": "inspect_api_key"}[state],
                 "credential": {"provider": "custom.snaplii", "entry": "access_token",
-                               "allowed_hosts": ["aipayment.snaplii.com"]},
+                               "allowed_hosts": [urlsplit(MUSE_CREDENTIAL_ORIGIN).hostname]},
                 "instruction": MUSE_AUTH_INSTRUCTION,
                 "after_success": build_auth_action("auth_required", host=host, auth_method="vault", origin=origin)}
     if state in ("secure_entry_unavailable", "credential_required", "invalid_key", "credential_lookup_failed"):

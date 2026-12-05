@@ -44,16 +44,23 @@ def main(argv=None) -> int:
     copies = {
         "scripts/install_candidate.py": "install.py",
         "scripts/candidate/INSTALL.md": "INSTALL.md",
+        # Each skill is its SKILL.md and, beside it, the core that the SKILL.md leads to.
         "clawhub-publish/SKILL.md": "skills/snaplii-cli/SKILL.md",
+        "clawhub-publish/snaplii-cli_en.md": "skills/snaplii-cli/snaplii-cli_en.md",
         "clawhub-autopilot/SKILL.md": "skills/snaplii-autopilot/SKILL.md",
+        "clawhub-autopilot/snaplii-autopilot_en.md": "skills/snaplii-autopilot/snaplii-autopilot_en.md",
     }
+    # A Chinese core goes beside the English one once it is written.
+    for folder, skill in (("clawhub-publish", "snaplii-cli"), ("clawhub-autopilot", "snaplii-autopilot")):
+        if (ROOT / folder / f"{skill}_cn.md").is_file():
+            copies[f"{folder}/{skill}_cn.md"] = f"skills/{skill}/{skill}_cn.md"
     for source, target in copies.items():
         destination = output / target
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / source, destination)
     run(sys.executable, ROOT / "scripts/sync_muse_auth_docs.py", "--check",
-        "--skill", output / "skills/snaplii-cli/SKILL.md",
-        "--skill", output / "skills/snaplii-autopilot/SKILL.md")
+        "--skill", output / "skills/snaplii-cli/snaplii-cli_en.md",
+        "--skill", output / "skills/snaplii-autopilot/snaplii-autopilot_en.md")
     payload = sorted(path for path in output.rglob("*") if path.is_file())
     manifest = {
         "version": version,

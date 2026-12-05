@@ -17,6 +17,13 @@ BILL_PAY = ["snaplii_billpay_payees", "snaplii_billpay_detail", "snaplii_billpay
 TRANSFER = ["snaplii_transfer_create", "snaplii_transfer_cancel", "snaplii_transfer_finish",
             "snaplii_transfer_status", "snaplii_transfer_list"]
 NOT_REMOTE = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii_submit_api_key", "snaplii_dashboard"}
+# The phone connection's tools: the remote server's connection is an OAuth grant, not a phone.
+NOT_REMOTE |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_agent_disconnect",
+               "snaplii_agent_balance", "snaplii_agent_catalog", "snaplii_agent_buy", "snaplii_agent_order",
+               "snaplii_agent_order_continue", "snaplii_agent_orders", "snaplii_agent_card",
+               "snaplii_agent_top_up", "snaplii_agent_top_up_status", "snaplii_agent_top_up_cancel"}
+# Its bill pay and transfer tools: the remote server has the same calls as BILL_PAY and TRANSFER.
+NOT_REMOTE |= {name.replace("snaplii_", "snaplii_agent_", 1) for name in BILL_PAY + TRANSFER}
 
 BILL_NOT_CAPPED = "bill payments are not subject to it"
 

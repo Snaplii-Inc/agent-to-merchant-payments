@@ -44,7 +44,8 @@ def test_built_wheel_serves_the_source_tools_over_stdio(tmp_path):
 
     init, tools, prompts, resources = asyncio.run(_serve(tmp_path / "wheel", tmp_path / "home"))
 
-    assert init.instructions == server._SERVER_INSTRUCTIONS
+    # _serve drops INSTINCT_*, so the served server adds the phone-connection paragraph.
+    assert init.instructions == server._SERVER_INSTRUCTIONS + "\n\n" + server._PHONE_CONNECTION_INSTRUCTIONS
     source = asyncio.run(server.list_tools())
     assert [t.model_dump(by_alias=True, exclude_none=True) for t in tools] == \
         [t.model_dump(by_alias=True, exclude_none=True) for t in source]

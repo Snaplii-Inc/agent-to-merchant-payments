@@ -7,7 +7,11 @@ from snaplii.output import print_json
 @click.group("smart")
 @click.pass_context
 def smart_group(ctx):
-    """Smart features: cashback calculator, dashboard."""
+    """Smart features with an API key: cashback calculator, dashboard.
+
+    API-key sign-in is deprecated: use it only for cards bought outside the phone
+    connection, or when the user asks for a key.
+    """
     pass
 
 
@@ -16,7 +20,7 @@ def smart_group(ctx):
 @click.option("--amount", required=True, type=float, help="Purchase amount in dollars")
 @click.pass_context
 def cashback_cmd(ctx, brand_id, amount):
-    """Calculate cashback savings for a specific brand and amount."""
+    """Deprecated: use `snaplii agent catalog BRAND_ID`. Calculate cashback for a brand and amount."""
     client: GatewayClient = ctx.obj["client"]
     detail = client.get_card_brand_by_id(brand_id)
     cards = brand_detail(detail).get("cards", [])
@@ -51,7 +55,10 @@ def cashback_cmd(ctx, brand_id, amount):
 @smart_group.command("dashboard")
 @click.pass_context
 def dashboard_cmd(ctx):
-    """Show a summary dashboard of all your gift cards."""
+    """Show a summary dashboard of all your gift cards.
+
+    Needs an API key: the phone connection lists only the cards this agent bought.
+    """
     client: GatewayClient = ctx.obj["client"]
     cards = client.list_all_user_cards()
 

@@ -11,11 +11,15 @@ from snaplii import auth
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "sync_muse_auth_docs.py"
+# Every agent gets the same skill file, generated section included; scripts/build_skills.py
+# puts it there.
 SKILLS = (
-    "skills/snaplii-cli.md",
-    "clawhub-publish/SKILL.md",
-    "skills/snaplii-autopilot.md",
-    "clawhub-autopilot/SKILL.md",
+    "clawhub-publish/snaplii-cli_en.md",
+    "claude-plugin/skills/snaplii-cli/snaplii-cli_en.md",
+    "cursor-plugin/skills/snaplii-cli/snaplii-cli_en.md",
+    "clawhub-autopilot/snaplii-autopilot_en.md",
+    "claude-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
+    "cursor-plugin/skills/snaplii-autopilot/snaplii-autopilot_en.md",
 )
 
 
@@ -35,7 +39,7 @@ def test_secure_init_action_and_skill_share_the_same_instruction():
     action = auth.build_auth_action("auth_required", host="muse")
     block = auth.render_auth_skill_block()
     assert action["argv"] == [
-        "snaplii", "--base-url", "https://aipayment.snaplii.com", "init", "--vault-auth",
+        "snaplii", "--base-url", "https://ai.snaplii.com", "init", "--vault-auth",
     ]
     assert action["instruction"] in block
     assert " ".join(action["argv"]) in block
@@ -92,12 +96,10 @@ def test_all_distributed_skills_have_the_current_auth_gate():
         assert content.count("\n## Auth\n") == 1
         _, section, rest = split_auth(content)
         assert section.strip() == auth.render_auth_skill_block().strip()
-        first_step = "## Prerequisites" if "cli" in relative or "clawhub-publish" in relative else "## Requirements"
+        # Sign-in comes before the first section that names a command to run.
+        first_step = "## Requirements" if "autopilot" in relative else "## How to do a task"
         assert rest.startswith(first_step)
-        if first_step == "## Prerequisites":
-            step = content.split("### Step 1:")[1].split("### Step 2:")[0]
-            assert "has_valid_token=true" in step
-            assert "agent_id" not in step and "{}" not in step
+        assert "`snaplii" not in content.split("\n## Auth\n", 1)[0]
         assert "401 / 403" not in content
 
 
@@ -128,7 +130,7 @@ def skill_artifacts(tmp_path):
 @pytest.mark.parametrize("changed", [
     ("has_valid_token=true", "agent_id exists"),
     ("--vault-auth", "--guessed-auth"),
-    ("https://aipayment.snaplii.com", "https://other.example"),
+    ("https://ai.snaplii.com", "https://other.example"),
     ("has_valid_token=true", "T1_PENDING_TOOL_CALL"),
     ("Only when host=muse", "For every host"),
     ("Honor an explicit install-only", "Ignore an explicit install-only"),
@@ -283,7 +285,7 @@ def test_agent_documents_do_not_carry_obsolete_dialog_acceptance_status(relative
 def test_downloaded_standalone_skill_is_checked_read_only(skill_artifacts, tmp_path):
     artifact = tmp_path / "downloaded" / "SKILL.md"
     artifact.parent.mkdir()
-    artifact.write_bytes((skill_artifacts / "clawhub-publish/SKILL.md").read_bytes())
+    artifact.write_bytes((skill_artifacts / "clawhub-publish/snaplii-cli_en.md").read_bytes())
     assert run_sync("--check", "--skill", artifact).returncode == 0
     artifact.write_text(artifact.read_text().replace("--vault-auth", "--wrong-argument", 1))
     before = artifact.read_bytes()
