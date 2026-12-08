@@ -283,10 +283,10 @@ This skill carries no step-by-step procedure. The tools explain themselves: read
 ## Install
 
 - **The Snaplii app** ([iOS](https://apps.apple.com/app/snaplii/id1596924498) / [Android](https://play.google.com/store/apps/details?id=com.snaplii.app)): the user registers and loads Snaplii Cash. An API key is created there, under **More → Payment Methods → AI Payment Management → + New API Key**; keys are created, viewed and revoked only in the app. The phone connection needs no key.
-- **The CLI** is at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`). The installer keeps it off PATH on purpose, so call it by that path: a `snaplii` found on PATH (`which snaplii`, Windows `where.exe snaplii`) may be an older install. If the user installed with `--venv PATH`, use that environment instead. If the CLI is missing, install it from the release this skill belongs to, as [that release's README](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/v0.30.0/README.md#install-from-a-release) shows:
+- **The CLI** is at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`). The installer keeps it off PATH on purpose, so call it by that path: a `snaplii` found on PATH (`which snaplii`, Windows `where.exe snaplii`) may be an older install. If the user installed with `--venv PATH`, use that environment instead. If the CLI is missing, install it from the release this skill belongs to, as [that release's README](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/v0.30.1/README.md#install-from-a-release) shows:
 
   ```bash
-  git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+  git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
   python3 snaplii-src/scripts/install.py --source ./snaplii-src
   ```
 

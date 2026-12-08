@@ -6,7 +6,7 @@ Snaplii lets an AI agent use prepaid **Snaplii Cash** to help a customer shop, p
 
 **Phone onboarding.** An eligible customer can register by SMS, add funds, buy a gift card and retrieve its redemption details through the same agent connection, without installing the Snaplii app or creating an API key. This flow is available in the Python command-line interface (CLI) and on local Model Context Protocol (MCP) hosts that expose the phone tools. The hosted remote MCP uses an app-issued API key.
 
-**Release v0.30.0.** Phone onboarding, phone card retrieval, bill payments, transfers and supported top-up methods are included in the published [CLI](https://pypi.org/project/snaplii-cli/0.30.0/) and [local MCP](https://pypi.org/project/snaplii-mcp/0.30.0/) packages. The release commands below install that tag. Hosted MCP and gateway features follow their own deployments.
+**Release v0.30.1.** Phone onboarding, phone card retrieval, bill payments, transfers and supported top-up methods are included in the published [CLI](https://pypi.org/project/snaplii-cli/0.30.1/) and [local MCP](https://pypi.org/project/snaplii-mcp/0.30.1/) packages. The release commands below install that tag. Hosted MCP and gateway features follow their own deployments.
 
 [Try the phone flow](#phone-quick-start) · [Connect an MCP client](#remote-mcp-server-no-install) · [Install the agent skills](#install-from-a-release) · [Explore a partnership](#partner-economics)
 
@@ -45,7 +45,7 @@ Canadian accounts use CAD and US accounts use USD. The account’s country deter
 Use this path with an enabled agent name and an eligible customer phone number. The examples use a shell with Git and Python 3.8+. On local MCP hosts that expose `snaplii_agent_*`, use the corresponding tools. The hosted remote MCP and the local server in a detected Instinct runtime expose the API-key tools.
 
 ```bash
-git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
 python3 snaplii-src/scripts/install.py --cli-only --source ./snaplii-src
 ```
 
@@ -168,7 +168,7 @@ Install the skills, the CLI and the MCP server from one release tag, so all thre
 - Where the table says leave it out, drop both `--host` and its value. Add `--cli-only` to the third command if your agent will not use MCP. Muse gets the CLI only by itself; Instinct needs MCP and refuses `--cli-only`.
 
 ```bash
-git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
 npx --yes skills add ./snaplii-src -g -a claude-code -y
 python3 snaplii-src/scripts/install.py --host claude-code --source ./snaplii-src
 ```
@@ -275,7 +275,7 @@ For API-key access, create the key in the Snaplii mobile app. Installation itsel
 Clone the published release and run its installer (see [Install the execution layer](#install-the-execution-layer) for the Windows and no-Python variants):
 
 ```bash
-git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
 python3 snaplii-src/scripts/install.py --source ./snaplii-src
 ```
 

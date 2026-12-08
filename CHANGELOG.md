@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ---
 
+## [0.30.1] — Unreleased
+
+### Changed
+- **A top-up names its link's wallets without being asked.** After a general top-up request sends the default link, `snaplii help top-up`, the skills, the `snaplii_agent_top_up` tool and the MCP server's instructions have the agent say that this link takes Apple Pay or Google Pay, and offer a separate link for Alipay or USDC/USDT. A method the user named is used as is, and one the gateway refuses is reported, never replaced by another. The agent follows the status (`CREATED`, `PAID`, then `CREDITED`) and does not ask a user who paid to pay again.
+- `snaplii agent top-up` and `snaplii_agent_top_up` give the pay link only while the top-up is `CREATED`. When the gateway's first answer leaves out the payment method, the one requested is shown; a top-up whose method is unknown is no longer described as the default, and an answer without a link no longer says the user already has one.
+- The README gains **Top-up payment methods**, **Retrieve a paid gift card** and a troubleshooting entry for a paid card said to need an API key or PIN. `docs/top-up-agent-prompt.md` and `docs/top-up-agent-prompt.zh-CN.md` are top-up instructions to give an agent, in English and Chinese.
+- A skill that finds no CLI installs it from its own release, with that release's README.
+- The plugins pin `snaplii-mcp` 0.30.1, which needs `snaplii-cli` 0.30.1, and the install commands clone `v0.30.1`. The ClawHub plugin is 1.16.1.
+
 ## [0.30.0] — 2026-12-08
 
 The first release on PyPI since 0.20.3. It also carries 0.21.1, which was never published, and 0.21.0, which was yanked.

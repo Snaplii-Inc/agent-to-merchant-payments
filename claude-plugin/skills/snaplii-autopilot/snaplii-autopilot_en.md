@@ -240,10 +240,10 @@ this does not delete the API key in the host's secure credential store.
 
 This skill needs both:
 
-1. **Snaplii tools:** the `snaplii_*` MCP tools, or the `snaplii` CLI at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`; it is off PATH, so call it by that path). `snaplii help` gives the commands. This skill folder does not contain the installer. If you have neither, install them from the release this skill belongs to, as [that release's README](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/v0.30.0/README.md#install-from-a-release) shows:
+1. **Snaplii tools:** the `snaplii_*` MCP tools, or the `snaplii` CLI at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`; it is off PATH, so call it by that path). `snaplii help` gives the commands. This skill folder does not contain the installer. If you have neither, install them from the release this skill belongs to, as [that release's README](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/v0.30.1/README.md#install-from-a-release) shows:
 
    ```bash
-   git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+   git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
    python3 snaplii-src/scripts/install.py --source ./snaplii-src
    ```
 
