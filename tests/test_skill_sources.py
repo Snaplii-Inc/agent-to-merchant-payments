@@ -163,6 +163,15 @@ def test_the_release_tag_in_a_skill_comes_from_the_cli_version(checkout):
         assert f"v{current}" not in text and "--branch v9.8.7 " in text, output
 
 
+@pytest.mark.parametrize("skill", SKILLS)
+def test_a_missing_cli_is_installed_from_the_skills_own_release(skill):
+    source = (ROOT / "skills" / f"{skill}_en.md").read_text()
+    assert "/blob/v{{version}}/README.md#install-from-a-release" in source
+    assert "/blob/main/README.md" not in source
+    assert source.index("/blob/v{{version}}/README.md") < source.index("git clone --depth 1 --branch v{{version}}")
+    assert "Updating the skill alone does not update the CLI or the MCP server." in source
+
+
 def test_a_placeholder_the_build_cannot_fill_stops_it(checkout):
     source = checkout / "skills" / "snaplii-cli_en.md"
     source.write_text(source.read_text() + "\n{{host_notes}}\n")
@@ -297,17 +306,26 @@ def test_the_phone_connection_comes_first_and_the_api_key_is_deprecated():
 
 
 def test_a_top_up_names_every_payment_method_with_the_default_first():
-    # Users did not hear of the other methods (2026-12-03): the skill and the guide name them all.
+    # A generic request already sent a default link: explain that link and proactively offer
+    # separately requested alternatives, without overriding an explicit choice or a later status.
     paying = CLI_SKILL.split("**Paying for a top-up.**", 1)[1].split("\n\n", 1)[0]
-    assert "you have not read the payment methods in this session, look them up first" in paying
-    assert ("Apple Pay or Google Pay (the default), Alipay, and a transfer of USDC or USDT (`stablecoin`), "
-            "which takes minutes to arrive") in paying
+    assert "general top-up request successfully sends a default payment link" in paying
+    assert "in the user's language" in paying
+    assert "this link supports Apple Pay or Google Pay" in paying
+    assert "a separate link for Alipay or USDC/USDT" in paying
+    assert "even if they did not ask about payment methods" in paying
+    assert "Do not imply those alternatives are on the default link" in paying
+    assert "If the user specified a method, use it and describe that link" in paying
+    assert "do not ask them to choose again" in paying
+    assert "Status checks follow the actual status and `next_step`" in paying
+    assert "do not repeat a payment invitation after the user has paid" in paying
+    assert "do not promise that a failed or unavailable method will work" in paying
     assert "| To know how they can pay for a top-up | `snaplii help top-up` |" in CLI_SKILL
     top_up = guide.task_named("top-up").text
     flat = " ".join(top_up.split())
-    assert ("Pay with: Apple Pay or Google Pay (the default), Alipay (--payment-method alipay), or USDC/USDT "
+    assert ("Methods: Apple Pay or Google Pay (default), Alipay (--payment-method alipay), or USDC/USDT "
             "(--payment-method stablecoin; takes minutes)") in flat
-    assert "Asked how they can pay: name the default first, then the others." in flat
+    assert "even if methods were not asked about" in flat
     command = next(line for line in top_up.splitlines() if "snaplii agent top-up AMOUNT" in line)
     assert "Apple Pay" in command and "--payment-method" not in command
     for text in (CLI_SKILL, top_up):

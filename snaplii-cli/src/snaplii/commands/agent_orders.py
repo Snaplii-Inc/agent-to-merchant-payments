@@ -129,8 +129,12 @@ class ConnectedAgent:
         return _order_with_next_step(order, self._actions)
 
     def start_top_up(self, amount: str, payment_method: str | None = None) -> dict:
-        return _top_up_with_next_step(
-            self._ask(self._client.start_top_up, amount, payment_method), self._actions)
+        top_up = self._ask(self._client.start_top_up, amount, payment_method)
+        if top_up.get("status") == "CREATED" and top_up.get("payment_method") is None:
+            # Older gateways omit the method. Only this first response has request context:
+            # later status queries must not guess that a missing method means the default.
+            top_up["payment_method"] = payment_method.lower() if payment_method else "stripe"
+        return _top_up_with_next_step(top_up, self._actions)
 
     def top_up(self, top_up_id: str) -> dict:
         return self._ask(self._client.get_top_up, top_up_id)
@@ -274,6 +278,11 @@ def agent_top_up_cmd(ctx, amount, payment_method, wait, timeout):
     Pay, with --payment-method alipay Alipay's page. Where the gateway may also show it, this prints
     it to give to the user too. The user can pay until the top-up's expires_at.
 
+    For a general top-up request, omit --payment-method without asking first. Respect a requested
+    method; do not silently switch if it is unavailable. When the default link is returned, tell
+    the user in their conversation language that this link is for Apple Pay or Google Pay, and
+    Alipay, or USDC/USDT if enabled by the gateway, needs a different link. Switch only at their request.
+
     With --payment-method stablecoin the page shows an address and an exact amount of USDC or USDT
     to send from the user's own wallet. The transfer takes minutes to arrive, and one already sent
     is still added after the top-up expired or was cancelled.
@@ -330,7 +339,7 @@ def _next_step_and_pay_link(top_up: dict) -> str:
     lines = []
     if top_up.get("next_step"):
         lines.append(top_up["next_step"])
-    if top_up.get("pay_url"):
+    if top_up.get("status") == "CREATED" and top_up.get("pay_url"):
         lines.append(f"The pay link (pay_url) to give to the user: {top_up['pay_url']}")
     return "\n".join(lines)
 
@@ -370,29 +379,41 @@ def _top_up_with_next_step(top_up: dict, actions) -> dict:
     """The top-up with a next_step in `actions`' terms where the gateway's names its API calls:
     CREATED, PAID and CREDITED."""
     top_up_id, amount = top_up.get("id"), _money_of(top_up)
-    paid_by_transfer = top_up.get("payment_method") == "stablecoin"
+    payment_method = top_up.get("payment_method")
+    paid_by_transfer = payment_method == "stablecoin"
     wallet = {
+        "stripe": "Apple Pay or Google Pay",
         "alipay": "Alipay",
         "stablecoin": "a transfer of USDC or USDT from their own crypto wallet",
-    }.get(top_up.get("payment_method"), "Apple Pay or Google Pay")
+    }.get(payment_method)
+    how_to_pay = f"with {wallet}" if wallet else "using the payment method on that page"
     if top_up.get("texted_to"):
-        link = (f"The user got a text at {top_up['texted_to']} with the link to pay {amount} with {wallet}, "
+        link = (f"The user got a text at {top_up['texted_to']} with the link to pay {amount} {how_to_pay}, "
                 "which adds it to their Snaplii Cash")
         link += f". It works until {top_up['expires_at']}." if top_up.get("expires_at") else "."
         if top_up.get("pay_url"):
             link += " You can also give them the link in pay_url."
     elif top_up.get("pay_url"):
-        link = f"Give the user the link in pay_url: they pay {amount} there with {wallet}, which adds it to their Snaplii Cash."
+        link = f"Give the user the link in pay_url: they pay {amount} there {how_to_pay}, which adds it to their Snaplii Cash."
     else:
-        link = f"The user already has the link of this top-up of {amount}: it was in the answer that started it."
+        link = (f"This response has no pay_url or texted_to for the top-up of {amount}. Use the original "
+                "link if it was previously delivered; do not claim that a new link was sent.")
+    if payment_method == "stripe" and (top_up.get("texted_to") or top_up.get("pay_url")):
+        link += (" In your first reply to a general top-up request, tell the user in their conversation language that this link is for Apple Pay or Google Pay. "
+                 "Alipay, or USDC/USDT if enabled by the gateway, needs a different link. Switch only at their request.")
+    elif not wallet:
+        link += (" The payment method is not identified in this response. Do not assume the default "
+                 "or silently choose a different method.")
     if paid_by_transfer:
         link += " After they send it, the transfer can take several minutes to arrive, sometimes longer from an exchange."
     status = actions.top_up_status(top_up_id)
     next_step = {
         "CREATED": f"{link} Wait for them to pay: check {status} every "
-        "few seconds until it is CREDITED, FAILED or EXPIRED. Do not start another top-up: to ask for "
-        f"another amount or payment method, take this one back first with "
-        f"{actions.top_up_cancel(top_up_id)}.",
+        "few seconds while CREATED or PAID, and follow the returned status. Only CREDITED means the "
+        "funds are in Snaplii Cash. Do not start another top-up: change the amount or payment method "
+        f"only if the user wants that, and take this unpaid one back first with "
+        f"{actions.top_up_cancel(top_up_id)}. Request a new link only after cancellation succeeds; "
+        "tell the user not to use the old link.",
         "PAID": "The user paid. Snaplii is adding it to Snaplii Cash: check "
         f"{status} again in a few seconds.",
         "CREDITED": f"{amount} is in the user's Snaplii Cash. Buy with {actions.buy}, or continue the "

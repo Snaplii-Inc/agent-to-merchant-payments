@@ -4,7 +4,9 @@
 
 Snaplii lets an AI agent use prepaid **Snaplii Cash** to help a customer shop, pay a bill or send money. For shopping, the agent helps the customer buy a gift card for the merchant they plan to visit. The customer can spend the card at checkout and earn cashback on the eligible gift card purchase. The agent works within the customer’s spending permissions and never needs their bank or card details.
 
-**New in v0.30.0.** An eligible new customer can start in the agent's chat, register by SMS, add funds on their phone and buy a gift card without installing the Snaplii app or creating an API key. This flow works in the Python command-line interface (CLI) and in the local Model Context Protocol (MCP) server. The remote MCP server connects with an app-issued API key.
+**Phone onboarding.** An eligible customer can register by SMS, add funds, buy a gift card and retrieve its redemption details through the same agent connection, without installing the Snaplii app or creating an API key. This flow is available in the Python command-line interface (CLI) and on local Model Context Protocol (MCP) hosts that expose the phone tools. The hosted remote MCP uses an app-issued API key.
+
+**Release v0.30.1.** Phone onboarding, phone card retrieval, bill payments, transfers and supported top-up methods are included in the published [CLI](https://pypi.org/project/snaplii-cli/0.30.1/) and [local MCP](https://pypi.org/project/snaplii-mcp/0.30.1/) packages. The release commands below install that tag. Hosted MCP and gateway features follow their own deployments.
 
 [Try the phone flow](#phone-quick-start) · [Connect an MCP client](#remote-mcp-server-no-install) · [Install the agent skills](#install-from-a-release) · [Explore a partnership](#partner-economics)
 
@@ -19,7 +21,7 @@ Snaplii lets an AI agent use prepaid **Snaplii Cash** to help a customer shop, p
 
 - **Start with the task.** Eligible customers can register by phone and start a request without upfront identity verification (KYC). If the selected service requires a check, the customer completes it before the transaction proceeds.
 - **Save on purchases you already plan to make.** Buy a participating merchant’s gift card through Snaplii, then use its face value to pay that merchant. Eligible gift card purchases can earn an extra **5%–10% cashback**. For example, if you pay $100 for a $100 grocery gift card and the offer pays 8% cashback on that purchase, you earn $8 back and still have the full $100 to spend at that grocer. Snaplii’s gift card network covers **500,000+ North American retail locations**. Check the selected brand’s current offer and where its card is accepted.
-- **Combine eligible assets.** The Snaplii AI wallet supports combining eligible assets in one payment. In this release, the API-key quote shows how an eligible voucher and available Snaplii Cash apply to a CAD or USD gift-card purchase. The quote shows how much, if anything, remains to be funded.
+- **Combine eligible assets.** The Snaplii AI wallet supports combining eligible assets in one payment. The API-key quote shows how an eligible voucher and available Snaplii Cash apply to a CAD or USD gift-card purchase. The quote shows how much, if anything, remains to be funded.
 
 ### Partner economics
 
@@ -30,8 +32,9 @@ Under Snaplii’s proposed A2M partner terms, Snaplii charges merchants **no acq
 | Task | SMS phone connection · CLI or local MCP | App-issued API key · CLI or MCP |
 |---|---|---|
 | Connect a customer | Register a new user or link an existing account by SMS. Snaplii issues a token for this agent. | The user creates a scoped key in the app. Local clients exchange it for a session. Remote MCP uses Snaplii’s hosted sign-in. |
-| Add funds | Request a top-up. The customer pays through the link Snaplii texts to their phone. | The customer can fund their wallet in the app. |
-| Browse and buy gift cards | Read the catalog, balance and available daily limit. Buy an available card into the customer’s wallet. | Browse, quote, purchase and retrieve a card for redemption. A merchant checkout needs a browser tool and access to the merchant account where required. |
+| Add funds | The default SMS link accepts Apple Pay or Google Pay. Alipay and stablecoin transfers (USDC or USDT, where enabled) use separate links. [How to offer payment methods](#top-up-payment-methods) | The customer can fund their wallet in the app. |
+| Browse and buy gift cards | Read the connection’s catalog, balance and available daily limit. Buy the selected card and keep the order ID. | Browse the account catalog, quote the selected card, then purchase on approval. |
+| Retrieve a card for checkout | For a `PAID` order bought through this connection, use its order ID to read the redemption code and any PIN. [Phone card retrieval](#retrieve-a-paid-gift-card) | Find the card in the authorized wallet, then read its details by `card_no`. This also covers cards bought in the app or elsewhere in that wallet. |
 | Pay a bill | Pay supported Canadian billers from a Canadian account, within the connection’s daily limit. A submitted bill payment cannot be undone. | Pay supported Canadian billers from a Canadian account with payment-write access. A submitted bill payment cannot be undone. |
 | Send money | Send Snaplii Cash to another Snaplii user’s phone number in Canada or the US, within the connection’s daily limit. | Send Snaplii Cash to another Snaplii user’s phone number in Canada or the US with transfer access. |
 
@@ -39,14 +42,14 @@ Canadian accounts use CAD and US accounts use USD. The account’s country deter
 
 ## Phone quick start
 
-Use this path for an agent with shell access and an enabled agent name and phone number. Run the installer from a fresh directory with Git and Python 3.8+.
+Use this path with an enabled agent name and an eligible customer phone number. The examples use a shell with Git and Python 3.8+. On local MCP hosts that expose `snaplii_agent_*`, use the corresponding tools. The hosted remote MCP and the local server in a detected Instinct runtime expose the API-key tools.
 
 ```bash
-git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
 python3 snaplii-src/scripts/install.py --cli-only --source ./snaplii-src
 ```
 
-Use the `snaplii` executable printed in the install report for the commands below. On macOS and Linux it normally lives at `~/.snaplii-env/bin/snaplii`. Run `snaplii agent --help` to verify the install without starting a connection. For Windows or an agent that loads skills, use the [release installer guide](#install-from-a-release).
+Use the `snaplii` executable printed in the install report for the commands below. On macOS and Linux it normally lives at `~/.snaplii-env/bin/snaplii`. Run `snaplii agent --help` to verify the install without starting a connection. For Windows or an agent that loads skills, use the [release installation guide](#install-from-a-release).
 
 **1. Connect by SMS.** Set `AGENT_NAME` to the name enabled for your integration and `CUSTOMER_PHONE` to the mobile number the customer wants to connect. Start the connection when the customer asks.
 
@@ -63,15 +66,15 @@ snaplii agent balance
 snaplii agent catalog
 ```
 
-If the gateway refuses the connection, the CLI prints its `code` and message. An existing customer can also use the [API-key flow](#quick-start). Phone and API-key sessions have separate credentials.
+If the connection is refused, follow the returned `code` and message. An API key authorizes a separate session. Use the [API-key flow](#quick-start) when the customer chooses it, needs access to cards outside this connection, or is using a host that only exposes the key tools.
 
-**2. Buy a gift card.** Run `snaplii agent catalog BRAND_ID` for the chosen brand. Set `ITEM_ID` to its exact `item_id` and `PRICE` to an amount allowed for that card. Check `can_buy` and the available daily limit. Use the brand and amount the customer authorized. In merchant autopilot, show the quote and wait for approval before buying the card.
+**2. Buy a gift card.** Run `snaplii agent catalog BRAND_ID` for the chosen brand. Copy its exact `item_id` into `ITEM_ID` and select an allowed `PRICE`. Check the balance and daily limit on this connection. Show the customer the brand, face value, currency and any savings confirmed by the live offer. Use the brand and amount the customer authorized. If the agent selected the card for a merchant checkout, wait for the customer’s approval of those terms. The command charges immediately. The phone purchase takes the item and amount directly. Voucher selection and the separate gift-card quote belong to the API-key flow.
 
 ```bash
 snaplii agent buy --item-id "$ITEM_ID" --price "$PRICE"
 ```
 
-A `PAID` result means the gift card is in the customer’s Snaplii wallet. Merchant checkout is a separate action. To redeem through an agent, use the API-key card-detail flow and a browser-capable agent. If checkout fails after the card was purchased, the customer still owns the card.
+Keep the order’s `id` and `status`. For `PAID`, the customer owns the card. [Retrieve it from the same order](#retrieve-a-paid-gift-card) when needed. For `PAYING`, check the existing order. For `NEEDS_TOP_UP`, follow the shortfall steps below.
 
 **3. Handle a shortfall.** If the order returns `NEEDS_TOP_UP`, use the shortfall in the order’s `next_step`. Keep its order ID. The example variables below refer to that order, its shortfall in dollars, and the ID returned by the top-up request.
 
@@ -80,7 +83,7 @@ snaplii agent top-up "$SHORTFALL"
 snaplii agent top-up-status "$TOP_UP_ID"
 ```
 
-The first command texts a payment link. The customer pays on their phone with an available method, such as Apple Pay or Google Pay. Use `--payment-method alipay` to request an Alipay link, or `--payment-method stablecoin` for a page that shows where to send USDC or USDT from the customer's own wallet; that transfer takes minutes to arrive. Once the top-up status is `CREDITED`, continue the **same order**.
+For a general top-up request, the first command requests the default payment link. Follow the [customer reply guidance](#top-up-payment-methods) when it is created. A top-up marked `PAID` is still being credited. Once the status is `CREDITED`, continue the **same order**.
 
 ```bash
 snaplii agent order "$ORDER_ID" --continue
@@ -93,9 +96,43 @@ snaplii agent billpay payees                                                 # t
 snaplii agent transfer create --to-phone "$RECIPIENT_PHONE" --amount 12.50   # cancellable ~5 min, then auto-sends
 ```
 
-A submitted bill payment cannot be undone. If the customer’s settings for the connection in the Snaplii app do not allow a payment, the gateway answers `refused` with what to change.
+A submitted bill payment cannot be undone. Verify the biller, account, amount and quoted charge against the customer’s request before paying. Inspect the returned status and business fields even on HTTP 200. A `warning` can indicate insufficient funds, an `error` or `code` can explain a refusal, and `outcome: indeterminate` means the payment may have gone through. [Recover an uncertain payment](#security) before taking another action.
 
-Check an existing order with `snaplii agent order "$ORDER_ID"`. If a buy command was interrupted before returning an order, reuse its printed idempotency key with `--key`. If the gateway reports `UNKNOWN`, stop and have the customer check their orders. To revoke the phone connection, run `snaplii agent disconnect`. With the local MCP server, each of these commands is a `snaplii_agent_*` tool: see [MCP Server](#mcp-server-claude-openclaw-cursor-instinct). [Phone order states and recovery](clawhub-publish/SKILL.md#step-8-top-up-snaplii-cash-phone-connection)
+Check an existing purchase with `snaplii agent order "$ORDER_ID"`. If the buy command was interrupted before it returned an order, reuse its original item, amount and printed idempotency key (`--key`). For `UNKNOWN`, stop and reconcile the original purchase. To revoke the phone connection, run `snaplii agent disconnect`.
+
+### Top-up payment methods
+
+For an agent’s system instructions or skill configuration, use the reusable prompt in the language you need. The prompt covers creating a link, answering payment-method questions and reporting status in a read-only session. [English agent prompt](docs/top-up-agent-prompt.md) · [中文通用提示词](docs/top-up-agent-prompt.zh-CN.md)
+
+| Customer’s preference | Which link to request |
+|---|---|
+| No preference, Apple Pay or Google Pay | Request the default link. Omit `--payment-method` in the CLI or `payment_method` in local MCP. The customer can use an available wallet on that page. |
+| Alipay (支付宝) | Request the Alipay link with `--payment-method alipay` or `payment_method: alipay`. |
+| USDC or USDT | Request the stablecoin link with `--payment-method stablecoin` or `payment_method: stablecoin` where the gateway enables it. The customer follows that page’s coin, amount and transfer instructions. Settlement can take minutes. |
+
+When the customer simply asks to add money, send the default link without a separate choice prompt. In the **first reply after the link is created**, name Apple Pay and Google Pay for this link and offer a different link for Alipay or USDC/USDT. Use the customer’s language and the amount and currency returned by Snaplii. Mention SMS delivery or an expiry time only when the result supplies it. If the customer already chose a method, describe the link they requested. If they only ask how to pay, explain all the options without creating a top-up.
+
+For a confirmed US$1.00 SMS link, the same reply can be given in the customer’s language.
+
+> Your US$1.00 top-up link is in your text messages. You can use Apple Pay or Google Pay on this link. If you prefer Alipay or a transfer in USDC or USDT, I can request a different link.
+
+> US$1.00 的充值链接已发到你的手机，用这条链接可以选 Apple Pay 或 Google Pay。如果你想用支付宝，或者用 USDC、USDT 转账，我可以帮你换成对应的付款链接。
+
+One unpaid top-up can be open at a time. If the customer wants to switch, check the original status and only cancel a still-unpaid request. Wait for cancellation to succeed before requesting the chosen link. If a payment is already underway, check the original top-up for credit. If the gateway declines a method, explain the reason it returned and let the customer choose another. Only `CREDITED` confirms that funds reached Snaplii Cash.
+
+### Retrieve a paid gift card
+
+If the customer has already bought the card through this phone connection, go straight to the existing order. No API key or new purchase is needed.
+
+| What you have | CLI | Local MCP with phone tools |
+|---|---|---|
+| The original order ID and status `PAID` | `snaplii agent card "$ORDER_ID"` | `snaplii_agent_card` with `order_id` |
+| The order ID but an unclear status | `snaplii agent order "$ORDER_ID"` | `snaplii_agent_order` with `order_id` |
+| Only the brand, amount or last four digits | `snaplii agent orders` | `snaplii_agent_orders` |
+
+Use the purchase order’s `id` as `order_id`. The card number, its last four digits and the top-up ID identify different things. The order list shows this connection’s most recent 20 purchases and attempted purchases, newest first. Match the order before reading the card. If the match is unclear or absent, recover the original order ID or check the purchase in the wallet before proceeding. Never buy a replacement to retrieve a code.
+
+The phone tool returns `card_code` and, when the card has one, `pin`. Enter the returned details in the merchant checkout when the customer has asked you to redeem the card and your host has browser access. Ask for final approval before placing the merchant order. Share codes in chat only when the customer asks to see them for self-redemption. Keep them out of logs and summaries. If the merchant requires a PIN and none was returned, pause checkout and have Snaplii support check the original order using its ID. The customer still owns the card.
 
 ---
 
@@ -108,6 +145,8 @@ Check an existing order with `snaplii agent order "$ORDER_ID"`. If a buy command
 | An agent that reads `SKILL.md` | The skills plus the CLI or MCP server: [Install from a release](#install-from-a-release) |
 | An MCP client that does not load skill folders | [Remote MCP](#remote-mcp-server-no-install) or [local MCP](#mcp-server-claude-openclaw-cursor-instinct) |
 | A terminal or a script | CLI with [phone onboarding](#phone-quick-start) or [an API key](#quick-start) |
+
+<a id="install-from-a-release-or-a-source-commit"></a>
 
 ### Install from a release
 
@@ -129,7 +168,7 @@ Install the skills, the CLI and the MCP server from one release tag, so all thre
 - Where the table says leave it out, drop both `--host` and its value. Add `--cli-only` to the third command if your agent will not use MCP. Muse gets the CLI only by itself; Instinct needs MCP and refuses `--cli-only`.
 
 ```bash
-git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
 npx --yes skills add ./snaplii-src -g -a claude-code -y
 python3 snaplii-src/scripts/install.py --host claude-code --source ./snaplii-src
 ```
@@ -150,14 +189,14 @@ cp -R snaplii-src/clawhub-autopilot/. "$SKILLS_DIR/snaplii-autopilot/"
 
 ### Install the execution layer
 
-The third command builds the CLI and the MCP server into `~/.snaplii-env` and prints a JSON report with the next steps; it never asks for an API key or edits host configuration. `--host` also takes `claude-desktop`; see `--help` for other flags and [No Python on the machine](#no-python-on-the-machine) if Python is missing.
+The Python installer builds the CLI and the MCP server into `~/.snaplii-env` and prints a JSON report with the next steps; it never asks for an API key or edits host configuration. `--host` also takes `claude-desktop`; see `--help` for other flags and [No Python on the machine](#no-python-on-the-machine) if Python is missing.
 
 **Reading the report.** `status: installed` (exit 0) means every component you asked for works; `--check` reports `installed` (exit 0) or `not_installed` (exit 1). Work through `next_steps` in order:
 
 - `required`: blocking. Do what `why` says, then run `command`, which re-runs the installer, **once**; if the same `failure.code` returns, or `failure.retryable` is false, stop and report `failure.remedy` to the user. Carry out a remedy that deletes files only when the user agrees. When `command` is null, report `why` to the user.
 - `pending`: do the ones that apply: skip `install_skill` if this clone's skills are installed already, and `register_mcp` if your agent uses the CLI only. `register_mcp` gives a command to run, a `file` to merge its `json` into without removing other entries, or only a path to register as a stdio server; never run that path. If `snaplii` is already registered, it must start the report's path; replace it if not.
 
-**Verify.** `npx skills list -g` shows `snaplii-cli` and `snaplii-autopilot` after the second command, where `Agents: not linked` is normal for agents that read `~/.agents/skills`, and `ls "$SKILLS_DIR"` does after **Manual install**; Muse installs `snaplii-cli` only. Your agent loads them after the new session the report's `reload_host` step may need. Then check the connection state: in this session, run the report's CLI path with `config show`, and use that absolute path for every CLI command; if your agent uses MCP, also call the `snaplii_config_show` tool once it loads in the new session. Never buy anything to test the install.
+**Verify.** `npx skills list -g` shows `snaplii-cli` and `snaplii-autopilot`. `Agents: not linked` is normal for agents reading `~/.agents/skills`. For manual installs check `ls "$SKILLS_DIR"`. Muse installs only `snaplii-cli`. Use the report’s absolute CLI path in this session. Check phone access with `agent connection`, or API-key access with `config show`. After the requested reload, if your agent uses MCP, use `snaplii_agent_connection` or `snaplii_config_show` respectively in the new session. These checks are read-only.
 
 ---
 
@@ -181,11 +220,13 @@ API-key permissions are `PAY_READ` for read access, `PAY_WRITE` for payments inc
 
 ### Sessions and reconnecting
 
+For a phone task, check `snaplii agent connection` or `snaplii_agent_connection`. This connection has its own token. An API-key status of `has_valid_token: false` does not invalidate an approved phone connection. For a hosted remote MCP, use the client’s hosted sign-in.
+
 For API-key authorization, check the session in the runtime that runs the task: a session in `~/.snaplii/config.json` or the OS keychain serves both the CLI and the MCP server; one the MCP server keeps in memory serves only that server. A connection exchanges the API key once for a session token. The key is not kept, so connecting again needs it again unless the host's vault holds it (Muse, Instinct). The gateway sets when a session expires, so rely on `has_valid_token` rather than a fixed lifetime. Signing in with `--base-url` or `SNAPLII_BASE_URL` saves that gateway as the default, so later commands without it use the same session. The app shows a new key only once: the user should keep it in a password manager.
 
 The API key stays out of the chat where the host allows it: a secure card, the hosted connect page, or the host's vault (Muse, Instinct). Otherwise the user runs `snaplii init` in their own terminal or, if the Snaplii MCP tools are available, pastes the key for `snaplii_init`, which passes it through the model once. API-key sign-in uses the Snaplii production or staging gateway.
 
-`snaplii config show` and `snaplii_config_show` report `has_valid_token`, `auth_state`, `host`, `credential_storage` and `next_action`. `auth_state` is `ready`, `auth_required` (never connected), `reauth_required` (expired, rejected, or a memory-only MCP session lost in a restart) or `mcp_required` (the CLI was called in Instinct). `host` is `unknown` everywhere except Muse and Instinct, which is normal. Follow `next_action`:
+For a local API-key task, `snaplii config show` and `snaplii_config_show` report `has_valid_token`, `auth_state`, `host`, `credential_storage` and `next_action`. `auth_state` is `ready`, `auth_required` (never connected), `reauth_required` (expired, rejected, or a memory-only MCP session lost in a restart) or `mcp_required` (the CLI was called in Instinct). `host` is `unknown` everywhere except Muse and Instinct, which is normal. Follow `next_action`:
 
 | `next_action` | What to do |
 |---|---|
@@ -231,10 +272,10 @@ For API-key access, create the key in the Snaplii mobile app. Installation itsel
 
 ### 2. Install the CLI and MCP server
 
-Clone a release and run its installer (see [Install the execution layer](#install-the-execution-layer) for the Windows and no-Python variants):
+Clone the published release and run its installer (see [Install the execution layer](#install-the-execution-layer) for the Windows and no-Python variants):
 
 ```bash
-git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
 python3 snaplii-src/scripts/install.py --source ./snaplii-src
 ```
 
@@ -261,7 +302,7 @@ snaplii init --vault-auth
 snaplii config show
 ```
 
-`--agent-id` is optional: Snaplii reuses a saved ID or generates one on successful login. Before using Snaplii, check that `has_valid_token` is `true`; the status output does not display credentials.
+`--agent-id` is optional. Snaplii reuses a saved ID or generates one on successful login. Before using the API-key tools, check that `has_valid_token` is `true`. The status output omits credentials.
 
 When Muse is recognized, `snaplii init` selects secure credential authentication by default and caches the session token in an owner-only file so later CLI commands can reuse it. The API key stays in Muse's secure credential store. The accompanying skill directs Muse to open its native secure input when a key is needed; cancellation stops the connection attempt. The skill describes when a first install in Muse connects on its own.
 
@@ -290,11 +331,13 @@ snaplii purchase --item-id CB...-CT... --price 50    # Buy a card
 snaplii giftcard detail --card-no ...                # Read the redemption code
 ```
 
+Use the `card_no` returned by the authorized wallet’s card list. Details are nested under `data`. Use `cardCode` when present, otherwise `pin` as the redemption code. For a card bought through the current phone connection, use [the original order ID](#retrieve-a-paid-gift-card).
+
 > **`--item-id` must be exactly `{cardBrandId}-{cardTemplateId}`** (e.g. `CB00000000000086-CT000000003618`). Copy it verbatim from the `item_id` in the `denominations` that `snaplii browse brand` returns, and use the same value for `quote` and `purchase`. Never pass either ID alone or build one by hand: a different well-formed ID buys a different card.
 >
 > The catalog is scoped to your account's country (fixed at login, enforced server-side), so there's no region/province flag to pass. `balance` labels the currency from the stored country; `--country CA|US` is only a fallback for older sessions.
 >
-> `--price` must be within the brand's denomination range — `browse brand` shows each card's min/max (variable) or fixed amount. When the brand's rules are available, `quote` and `purchase` reject an out-of-range price up front (e.g. \$10 on a \$20-minimum card); if the catalog lookup fails, the check is skipped and the gateway decides.
+> `--price` must match the fixed amount or fall within the range shown by `browse brand`. If the catalog cannot be checked, the client stops before submitting the quote or purchase. For `item_check_unavailable`, retry once with the same item and amount. If verification still fails, stop and report the error.
 >
 > Always `quote` before `purchase`. The quote's `you_pay` is what Snaplii Cash does not cover; if it is above zero, the user needs to top up in the app first.
 
@@ -338,14 +381,14 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | Command | Purpose |
 |---|---|
 | `snaplii init [--agent-id ID] [--vault-auth \| --legacy-auth]` | Authenticate. Interactive: the user runs it in a terminal; without an OS keychain it first asks whether sessions may be kept in an owner-only file. A gateway given with `--base-url` or `SNAPLII_BASE_URL` becomes the saved default. Muse defaults to secure credentials, with an explicit original-input fallback. Refused in Instinct |
-| `snaplii config show` | Show current config and auth status, including `has_valid_token`, `host`, and `next_action` |
+| `snaplii config show` | Show local API-key session status, including `has_valid_token`, `host`, and `next_action` |
 | `snaplii config doctor` | Diagnose runtime detection (Muse, Instinct) and storage without logging in |
 | `snaplii config set --base-url URL` | Set the gateway URL. Without one, the CLI uses production, `https://ai.snaplii.com`. Sign-in works only with production (also under its former name, `https://aipayment.snaplii.com`) and staging `https://aipay.stage.snaplii.com` |
 | `snaplii config clear` | Clear local configuration and session; does not delete the host-stored API key |
 | `snaplii browse tags` | Browse card categories and brands |
 | `snaplii browse brand --id ID` | View brand details, denominations, and cashback |
 | `snaplii giftcard list` | List owned gift cards |
-| `snaplii giftcard detail --card-no NO` | View card redemption code and PIN |
+| `snaplii giftcard detail --card-no NO` | Read redemption details for a card in the API-key wallet using its internal card number |
 | `snaplii balance [--country CA\|US]` | Show spendable Snaplii Cash balance; currency follows the stored account country |
 | `snaplii quote --item-id ID --price P` | Preview price with voucher/cashback before buying |
 | `snaplii purchase --item-id ID --price P [--voucher V] [--cashback C] [--voucher-id ID]` | Purchase a gift card; pass the same options you quoted with |
@@ -364,7 +407,9 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | `snaplii transfer finish --order-no NO` | Send a PENDING transfer immediately |
 | `snaplii transfer status --order-no NO [--wait] [--timeout S]` | Get a transfer's state; polling defaults to a 120-second timeout |
 | `snaplii transfer list [--status S]` | List transfers, newest first |
-| `snaplii agent connect` / `connection` / `disconnect` / `balance` / `catalog` / `buy` / `order` / `top-up` / `top-up-status` / `top-up-cancel` | The phone connection, side by side with `init`: Snaplii texts the user a sign-in link, and the agent can then ask the user to top up Snaplii Cash (by a texted pay link) and buy gift cards under its own daily limit. Its token is kept like the session. The local MCP server has the same as its `snaplii_agent_*` tools; see the skill's Step 8 |
+| `snaplii agent connect` / `connection` / `disconnect` / `balance` / `catalog` / `buy` / `order` / `top-up` / `top-up-status` / `top-up-cancel` | Connect by SMS, check the balance, buy from the live catalog, request a top-up or check the original order. [Phone quick start](#phone-quick-start) |
+| `snaplii agent orders` | Find this phone connection’s most recent 20 orders, newest first |
+| `snaplii agent card ORDER_ID` | Read the `card_code` and optional `pin` for a `PAID` order on the same connection |
 | `snaplii agent billpay payees` / `detail` / `history` / `save` / `vouchers` / `quote` / `pay` / `result` | Bill pay with the phone connection: the options of the `snaplii billpay` commands, no API key, within the connection's daily limit |
 | `snaplii agent transfer create` / `cancel` / `finish` / `status` / `list` | Transfers with the phone connection: the options of the `snaplii transfer` commands, no API key, within the connection's daily limit |
 | `snaplii update [--check]` | Check for and install a CLI update. With `--check` it only reports whether a newer version is out and how to update this install |
@@ -378,7 +423,7 @@ In Instinct, only `help`, `update`, `--version`, and `config` run; every other c
 
 ### Remote MCP server (no install)
 
-Clients that add MCP servers by URL can use Snaplii without installing anything. Add this server, including the `/mcp` path:
+Clients that add MCP servers by URL can use Snaplii without a local installation. The hosted service has its own deployment and tool set. Add the official endpoint, including the `/mcp` path:
 
 ```
 https://aipayment.snaplii.com/mcp
@@ -411,13 +456,13 @@ A key that only allows transfers cannot connect. The remote server has the payme
 
 ### MCP Server (Claude, OpenClaw, Cursor, Instinct)
 
-The MCP server exposes 52 tools via the [Model Context Protocol](https://modelcontextprotocol.io/). One of them, `snaplii_submit_api_key`, is callable only by the host's secure card, and Instinct hides it together with `snaplii_init`. Works with any MCP-compatible client.
+The local MCP server defines 52 tools. `snaplii_submit_api_key` is intended for the host’s secure card. Hosts that honor app-only visibility keep it out of the model’s tool list. Instinct hides it together with `snaplii_init`.
 
 Twenty-six of the tools are the [phone connection](#phone-quick-start), one for each `snaplii agent` command: `snaplii_agent_connect`, `snaplii_agent_connection`, `snaplii_agent_disconnect`, `snaplii_agent_balance`, `snaplii_agent_catalog`, `snaplii_agent_buy`, `snaplii_agent_order`, `snaplii_agent_order_continue` (the command's `--continue`), `snaplii_agent_orders`, `snaplii_agent_card`, `snaplii_agent_top_up`, `snaplii_agent_top_up_status`, `snaplii_agent_top_up_cancel`, the eight `snaplii_agent_billpay_*` tools and the five `snaplii_agent_transfer_*` tools, which take the arguments of `snaplii_billpay_*` and `snaplii_transfer_*` and need no API key. They share the CLI's phone connection: a user connected in one is connected in the other. Connecting takes two calls, because a tool call cannot wait for the user as long as a command does: `snaplii_agent_connect` with `agent` and `phone` returns the `match_code` to tell the user, and the same tool without `phone` waits for their approval. Instinct hides these twenty-six too, and the remote MCP server does not have them.
 
 #### Step 1: Install dependencies
 
-Run the installer from the release clone (see [Install from a release](#install-from-a-release)) and keep the `register_mcp` step from its report; it contains the absolute path of `snaplii-mcp` and the exact command or config snippet for your host:
+Run the installer from the source clone (see [Install from a release](#install-from-a-release)) and keep the `register_mcp` step from its report; it contains the absolute path of `snaplii-mcp` and the exact command or config snippet for your host:
 
 ```bash
 python3 snaplii-src/scripts/install.py --host claude-desktop --source ./snaplii-src   # or claude-code, codex, cursor, openclaw, instinct
@@ -487,7 +532,7 @@ Register the server with the OpenClaw CLI ([reference](https://docs.openclaw.ai/
 openclaw mcp add snaplii --command ~/.snaplii-env/bin/snaplii-mcp
 ```
 
-Then install the skills from the same release clone, as [Install from a release](#install-from-a-release) shows, if you have not already.
+Then install the skills from the same source clone, as [Install from a release](#install-from-a-release) shows, if you have not already.
 
 </details>
 
@@ -496,7 +541,7 @@ Then install the skills from the same release clone, as [Install from a release]
 
 Instinct installs the MCP server with the installer and connects through the Instinct vault, so the API key never enters the chat.
 
-1. Run the installer from the release clone: `python3 snaplii-src/scripts/install.py --host instinct --source ./snaplii-src`. It refuses `--cli-only` because Instinct executes only through MCP.
+1. Run the installer from the source clone: `python3 snaplii-src/scripts/install.py --host instinct --source ./snaplii-src`. It refuses `--cli-only` because Instinct executes only through MCP.
 2. Register the `snaplii-mcp` executable from the report's `register_mcp` step (`~/.snaplii-env/bin/snaplii-mcp`) as a stdio MCP server in Instinct.
 3. Skip `snaplii init`. In Instinct the CLI only serves `help`, `update`, `--version` and `config`; everything else runs through the MCP tools.
 4. Make sure the Instinct vault holds the entry named below. If it does not, the agent explains how to create a key in the Snaplii App and sends the vault's encrypted submission link so you can save it there.
@@ -529,15 +574,11 @@ Any MCP-compatible client can start the Snaplii MCP server over stdio. Register 
 
 #### Step 3: Connect
 
-Connect when the user asks to connect or gives a Snaplii task; installing alone does not connect. Connecting from inside the client is preferred: call `snaplii_connect`, and the host renders a secure card or opens a hosted page where the user enters the key off-model. If the client can do neither, the user authenticates in their own terminal first; an agent cannot answer the hidden prompt:
+Connect when the user asks to connect or gives a Snaplii task. For the standard local host, installing alone does not connect.
 
-```bash
-~/.snaplii-env/bin/snaplii init
-```
-
-Enter your API key when prompted.
-
-In Instinct, skip this step and follow the **Instinct** instructions under Step 2.
+- **Local MCP with phone tools.** Start with `snaplii_agent_connection`. When a new phone connection is needed, call `snaplii_agent_connect` with the enabled agent name and customer phone, show the match code, then complete approval on the same connection. Use the phone tools for the task, including [card retrieval](#retrieve-a-paid-gift-card).
+- **Local API-key session.** When the task needs this route, inspect `snaplii_config_show` and follow its `next_action`. If the host lacks secure entry, the user can run `~/.snaplii-env/bin/snaplii init` in their own terminal.
+- **Instinct or hosted remote MCP.** In Instinct, skip this step and follow the vault instructions under Step 2 when the runtime is detected. For remote MCP, use the client’s [hosted sign-in](#remote-mcp-server-no-install).
 
 #### Available MCP Tools
 
@@ -545,7 +586,7 @@ In Instinct, skip this step and follow the **Instinct** instructions under Step 
 |---|---|
 | `snaplii_connect` | Connect the account off-model: a secure card on hosts that render MCP Apps, a hosted page on hosts with URL elicitation, the vault-filled page in Instinct. Call only when `has_valid_token` is false |
 | `snaplii_init` | Authenticate with an API key passed as an argument. Fallback for clients with neither card nor page; hidden in Instinct |
-| `snaplii_config_show` | Auth status: `has_valid_token`, `host`, `next_action` |
+| `snaplii_config_show` | Local API-key session status, including `has_valid_token`, `host`, `next_action` |
 | `snaplii_balance` | Real spendable Snaplii Cash balance, labelled in the account's currency |
 | `snaplii_browse_tags` | Browse gift card categories; returns `account_country` |
 | `snaplii_browse_brand` | Brand details and denominations |
@@ -558,8 +599,11 @@ In Instinct, skip this step and follow the **Instinct** instructions under Step 
 | `snaplii_billpay_*` | Canada only: `payees`, `detail`, `history`, `save`, `vouchers`, `quote`, `pay`, `result` |
 | `snaplii_transfer_*` | P2P transfers: `create` (cancellable ~5 min, then auto-sends), `cancel`, `finish` (send now), `status`, `list` |
 | `snaplii_agent_billpay_*`, `snaplii_agent_transfer_*` | The same bill pay and transfer tools through the phone connection: no API key, within the connection's daily limit |
+| `snaplii_agent_orders`, `snaplii_agent_order` | Find recent orders on the phone connection or check one order by ID |
+| `snaplii_agent_card` | Read the redemption details of an existing `PAID` phone order by `order_id` |
+| `snaplii_agent_top_up`, `snaplii_agent_top_up_status`, `snaplii_agent_top_up_cancel` | Request one method-specific link, check its status, or cancel an unpaid request. [Top-up payment methods](#top-up-payment-methods) |
 
-The local server also offers one MCP prompt, `snaplii_autopilot`, which carries the end-to-end buy, redeem, and order flow for hosts that can drive a browser.
+The bundled local `snaplii_autopilot` prompt assumes an API-key session and a browser-capable host. When a customer bought a card by phone, use [the phone order flow](#retrieve-a-paid-gift-card) directly. Starting the purchase prompt again can lead the agent to buy a second card.
 
 > API keys are created and managed **only in the Snaplii app**. There are no CLI or MCP tools to list, create, or delete them.
 
@@ -570,7 +614,7 @@ The local server also offers one MCP prompt, `snaplii_autopilot`, which carries 
 ```text
 agent-to-merchant-payments/
 ├── snaplii-cli/        # Python CLI (PyPI: snaplii-cli); also the library the MCP server uses
-├── mcp-server/         # MCP server (PyPI: snaplii-mcp), 26 tools + the snaplii_autopilot prompt
+├── mcp-server/         # Local MCP server (PyPI: snaplii-mcp), payment and phone tools, and the snaplii_autopilot prompt
 ├── skills/             # The core of each skill, written once (snaplii-cli_en.md, snaplii-autopilot_en.md; a Chinese _cn.md once written)
 ├── clawhub-publish/    # snaplii-cli skill folder: a short SKILL.md and the core beside it (ClawHub: snaplii-a2m-payment)
 ├── clawhub-autopilot/  # snaplii-autopilot skill folder, laid out the same way (ClawHub: snaplii-autopilot)
@@ -583,7 +627,7 @@ agent-to-merchant-payments/
 └── tests/              # pytest suite for the CLI, the MCP server, and the skill documents
 ```
 
-Each skill is written once, in `skills/<skill>.md`: the core. Every agent's skill folder (`clawhub-*/`, and the skill folders under `claude-plugin/` and `cursor-plugin/`) has a short `SKILL.md`, written by hand, which tells the agent to read the core and adds only what is particular to that agent. An agent installs its folder alone, so `python3 scripts/build_skills.py` puts the core beside each `SKILL.md` as `<skill>.md`, the same text in every folder. Edit the core in `skills/`, never those copies; `python3 scripts/build_skills.py --check` fails when a copy differs from its source, and the tests run it. A skill says when Snaplii fits; how to do each task is in the CLI's own guide, `snaplii help` (`snaplii-cli/src/snaplii/guide.py`), and in the MCP tools' descriptions. `scripts/sync_muse_auth_docs.py --check` verifies that the skills' Auth sections match the code.
+Each English skill has one source file in `skills/`, named `snaplii-cli_en.md` or `snaplii-autopilot_en.md`. Each distribution has a short, host-specific `SKILL.md` alongside a copy of its core. Edit the source and run `python3 scripts/build_skills.py` to refresh the copies. Use `python3 scripts/build_skills.py --check` and `python3 scripts/sync_muse_auth_docs.py --check` to check the generated files and authentication instructions. The CLI task reference is available through `snaplii help`.
 
 ---
 
@@ -618,7 +662,11 @@ Check that the folder is named after the skill (`snaplii-cli` or `snaplii-autopi
 
 ### Every Snaplii call answers `auth_required`, `reauth_required`, or `mcp_required`
 
-There is no valid session in the runtime that is executing the task. `reauth_required` means there was one and it expired, was rejected, or was lost when the MCP server restarted. Run `snaplii config show` or `snaplii_config_show` and follow its `next_action`; [Sessions and reconnecting](#sessions-and-reconnecting) lists the actions by host. `mcp_required` means the host is Instinct: connect with `snaplii_connect` instead of the CLI.
+Identify the connection that issued the request. For a local phone order, check `snaplii agent connection` or `snaplii_agent_connection` and read the gateway’s message. For a local API-key session, use `snaplii config show` or `snaplii_config_show` and follow its `next_action`. In a detected Instinct runtime, `mcp_required` directs the customer to the MCP vault flow. On the hosted remote MCP, reconnect through the host’s sign-in. [Sessions and reconnecting](#sessions-and-reconnecting)
+
+### The agent says a paid gift card needs an API key or PIN
+
+Check which tool bought the card and which tools the host currently exposes. A `PAID` purchase from `snaplii_agent_buy` can be read with `snaplii_agent_card` on the same connection. If the host lacks that tool, check its installed version and registration. To diagnose a missing PIN, record the tool name, order status, whether the response contained `pin`, and any error code. Keep redemption values private. [Retrieve a paid gift card](#retrieve-a-paid-gift-card)
 
 ### No Python on the machine
 
@@ -663,15 +711,15 @@ When `retryable` is true, apply the `required` step's `why`, then run its `comma
 
 ### The host's Snaplii server stopped working after `~/.snaplii-env` was deleted
 
-The registration points at `~/.snaplii-env/bin/snaplii-mcp`. Clone the release again and re-run its installer with `--source`: it recreates the environment at the same path, so the registration works again without changes.
+The registration points at `~/.snaplii-env/bin/snaplii-mcp`. For the release installation, clone the same release again using [Install from a release](#install-from-a-release) and re-run its installer with `--source`: it recreates the environment at the same path, so the registration works again without changes.
 
 ---
 
 ## Security
 
-- **Customer consent.** In merchant autopilot, show the brand, card amount and quote, then wait for the customer’s explicit approval before buying. Get fresh approval if the quote changes. After applying the card at checkout, confirm the final order with the customer before placing it. The card remains in the customer’s wallet if checkout fails.
+- **Customer consent.** When the agent selects a card for merchant checkout, obtain the customer’s approval for the brand, currency and amount shown by the phone catalog or the API-key quote. Explain confirmed savings and obtain fresh approval if the terms change. Confirm the merchant order separately before placing it. A failed checkout leaves the purchased card in the customer’s wallet.
 - **Credentials.** The phone connection token stays in the system keychain or the supported private local store. An API key can be entered on Snaplii’s hosted sign-in page, in a secure host card or vault, or at the terminal’s hidden prompt. The local MCP fallback `snaplii_init` passes the key through the model once. Prefer a secure entry method when available.
-- **Payment outcomes.** For phone orders, use the original order ID or idempotency key. An unclear bill payment with a `paymentNo` can be checked with `snaplii agent billpay result` (`snaplii billpay result` with an API key). Without that number, reconcile the bill in the app before submitting another payment. Reuse the original idempotency key for a transfer in `CREATING`.
+- **Payment outcomes.** Check an uncertain phone purchase against the original order. For an unclear bill payment, query `snaplii agent billpay result --payment-no NUMBER` (`snaplii billpay result` with an API key) if a `paymentNo` was returned. Without it, stop and have the customer check the bill in the app. For an uncertain transfer, check the transfer list or its status first. If the result directs a retry, use the original idempotency key and exactly the same recipient, amount and remark.
 - **Card details.** Card numbers, PINs and redemption codes are sensitive. Enter the code at the merchant checkout. Share it in chat only when the user has chosen to redeem the card themselves.
 
 ## License

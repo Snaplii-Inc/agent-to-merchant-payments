@@ -2,7 +2,7 @@
   "mcpServers": {
     "snaplii": {
       "command": "uvx",
-      "args": ["snaplii-mcp@0.30.0"]
+      "args": ["snaplii-mcp@0.30.1"]
     }
   }
 }

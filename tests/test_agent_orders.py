@@ -277,9 +277,16 @@ GATEWAYS_NEXT_STEP = (
     f"{TOP_UP_ID} every few seconds. To ask for another amount, cancel this one first (DELETE /api/agent/v1/top-ups/{TOP_UP_ID})."
 )
 CLI_COMMANDS_OF_UNPAID_TOP_UP = (
-    f"Wait for them to pay: check 'snaplii agent top-up-status {TOP_UP_ID}' every few seconds until it is "
-    "CREDITED, FAILED or EXPIRED. Do not start another top-up: to ask for another amount or payment method, "
-    f"take this one back first with 'snaplii agent top-up-cancel {TOP_UP_ID}'."
+    f"Wait for them to pay: check 'snaplii agent top-up-status {TOP_UP_ID}' every few seconds "
+    "while CREATED or PAID, and follow the returned status. Only CREDITED means the funds are in Snaplii Cash. "
+    "Do not start another top-up: change the amount or payment method only if the user wants that, and take "
+    f"this unpaid one back first with 'snaplii agent top-up-cancel {TOP_UP_ID}'. Request a new link only after cancellation succeeds; tell the user not to use the old link."
+)
+
+
+DEFAULT_LINK_DISCLOSURE = (
+    "In your first reply to a general top-up request, tell the user in their conversation language that this link is for Apple Pay or Google Pay. "
+    "Alipay, or USDC/USDT if enabled by the gateway, needs a different link. Switch only at their request."
 )
 
 
@@ -303,7 +310,7 @@ def test_top_up_prints_the_next_step_in_cli_commands_then_the_pay_link_and_retur
     assert printed["pay_url"] == PAY_PAGE
     # What to do names this CLI's commands, never the gateway's API; then the link itself.
     next_step = ("Give the user the link in pay_url: they pay CA$50.00 there with Apple Pay or Google Pay, which "
-                 "adds it to their Snaplii Cash. " + CLI_COMMANDS_OF_UNPAID_TOP_UP)
+                 "adds it to their Snaplii Cash. " + DEFAULT_LINK_DISCLOSURE + " " + CLI_COMMANDS_OF_UNPAID_TOP_UP)
     assert printed["next_step"] == next_step
     assert result.stderr.splitlines() == [next_step, f"The pay link (pay_url) to give to the user: {PAY_PAGE}"]
     [request] = httpx_mock.get_requests()  # no polling
@@ -338,7 +345,7 @@ def test_a_texted_top_up_says_where_the_text_went(run, httpx_mock):
     assert result.stderr.splitlines() == [
         "The user got a text at ••••0123 with the link to pay CA$50.00 with Apple Pay or Google Pay, which adds it "
         "to their Snaplii Cash. "
-        "It works until 2026-11-18T12:30:00Z. " + CLI_COMMANDS_OF_UNPAID_TOP_UP]
+        "It works until 2026-11-18T12:30:00Z. " + DEFAULT_LINK_DISCLOSURE + " " + CLI_COMMANDS_OF_UNPAID_TOP_UP]
     assert printed["texted_to"] == "••••0123"
     [request] = httpx_mock.get_requests()  # no polling
     assert json.loads(request.content) == {"amount": "50"}
@@ -357,6 +364,9 @@ def test_top_up_by_alipay_names_the_payment_method_and_prints_the_link_to_give_t
     assert json.loads(request.content) == {"amount": "50", "payment_method": "alipay"}
     assert f"The pay link (pay_url) to give to the user: {pay_url}" in result.stderr
     assert json.loads(result.stdout)["pay_url"] == pay_url
+    next_step = json.loads(result.stdout)["next_step"]
+    assert "with Alipay" in next_step
+    assert "Apple Pay" not in next_step and "USDC" not in next_step
 
 
 def test_top_up_by_stablecoin_names_the_payment_method_and_says_the_transfer_takes_minutes(run, httpx_mock):
@@ -389,7 +399,7 @@ def test_a_stablecoin_top_up_closed_unpaid_keeps_the_gateways_words_about_a_tran
     assert json.loads(result.stdout)["next_step"] == gateways_words
 
 
-def test_an_open_top_up_comes_back_without_its_link_and_says_the_user_has_it(run, httpx_mock):
+def test_an_open_top_up_without_delivery_details_does_not_claim_a_link_was_sent(run, httpx_mock):
     httpx_mock.add_response(
         url=f"{API}/top-ups", method="POST", status_code=200,
         json=top_up("CREATED", payment_method="alipay", texted_to=None, next_step=GATEWAYS_NEXT_STEP),
@@ -398,7 +408,8 @@ def test_an_open_top_up_comes_back_without_its_link_and_says_the_user_has_it(run
     result = run("agent", "top-up", "50", "--payment-method", "alipay")
 
     assert result.stderr.splitlines() == [
-        "The user already has the link of this top-up of CA$50.00: it was in the answer that started it. "
+        "This response has no pay_url or texted_to for the top-up of CA$50.00. Use the original "
+        "link if it was previously delivered; do not claim that a new link was sent. "
         + CLI_COMMANDS_OF_UNPAID_TOP_UP]
     assert "pay_url" not in json.loads(result.stdout)
 
@@ -413,6 +424,101 @@ def test_a_top_up_that_failed_at_once_prints_why_and_no_command_to_follow_it_wit
 
     assert result.stderr.splitlines() == [why]
     assert json.loads(result.stdout)["status"] == "FAILED"
+
+
+@pytest.mark.parametrize("payment_method", ["unrecognized"])
+def test_an_unidentified_link_method_is_not_described_as_the_default(run, httpx_mock, payment_method):
+    httpx_mock.add_response(url=f"{API}/top-ups", method="POST", status_code=201,
+                            json=top_up("CREATED", payment_method=payment_method, pay_url=PAY_PAGE))
+
+    result = run("agent", "top-up", "50", "--payment-method", "alipay")
+
+    next_step = json.loads(result.stdout)["next_step"]
+    assert "payment method is not identified" in next_step
+    assert "Do not assume the default" in next_step
+    assert "Apple Pay" not in next_step and "USDC" not in next_step
+    [request] = httpx_mock.get_requests()
+    assert json.loads(request.content)["payment_method"] == "alipay"
+
+
+@pytest.mark.parametrize("requested, expected", [(None, "stripe"), ("alipay", "alipay"), ("stablecoin", "stablecoin")])
+def test_first_top_up_uses_the_requested_method_if_an_older_gateway_omits_it(run, httpx_mock, requested, expected):
+    response = top_up("CREATED", pay_url=PAY_PAGE)
+    del response["payment_method"]
+    httpx_mock.add_response(url=f"{API}/top-ups", method="POST", json=response)
+
+    args = ("--payment-method", requested) if requested else ()
+    result = run("agent", "top-up", "50", *args)
+
+    shown = json.loads(result.stdout)
+    assert shown["payment_method"] == expected
+    if expected == "stripe":
+        assert DEFAULT_LINK_DISCLOSURE in shown["next_step"]
+    else:
+        assert "Apple Pay" not in shown["next_step"]
+        assert ("with Alipay" if expected == "alipay" else "a transfer of USDC or USDT") in shown["next_step"]
+    [request] = httpx_mock.get_requests()
+    assert json.loads(request.content) == ({"amount": "50", "payment_method": requested} if requested else {"amount": "50"})
+
+
+def test_status_without_a_method_does_not_infer_the_default_from_no_request_context(run, httpx_mock):
+    response = top_up("CREATED", pay_url=PAY_PAGE)
+    del response["payment_method"]
+    httpx_mock.add_response(url=f"{API}/top-ups/{TOP_UP_ID}", method="GET", json=response)
+
+    shown = json.loads(run("agent", "top-up-status", TOP_UP_ID).stdout)
+
+    assert "payment_method" not in shown
+    assert "payment method is not identified" in shown["next_step"]
+    assert "Apple Pay" not in shown["next_step"]
+
+
+def test_a_response_without_a_link_does_not_claim_default_link_delivery(run, httpx_mock):
+    httpx_mock.add_response(url=f"{API}/top-ups", method="POST", json=top_up("CREATED"))
+
+    result = run("agent", "top-up", "50")
+
+    next_step = json.loads(result.stdout)["next_step"]
+    assert "Use the original link if it was previously delivered" in next_step
+    assert "do not claim that a new link was sent" in next_step
+    assert DEFAULT_LINK_DISCLOSURE not in next_step
+    assert "The pay link (pay_url) to give to the user:" not in result.stderr
+
+
+@pytest.mark.parametrize("status", ["PAID", "CREDITED", "FAILED", "EXPIRED", "REVIEW", "CANCELLED"])
+def test_a_nonpayable_status_does_not_reoffer_its_link_or_alternative_methods(run, httpx_mock, status):
+    gateway_step = "Follow this status; do not pay again."
+    httpx_mock.add_response(url=f"{API}/top-ups", method="POST",
+                            json=top_up(status, pay_url=PAY_PAGE, next_step=gateway_step))
+    if status == "CREDITED":
+        httpx_mock.add_response(url=f"{API}/balance", method="GET", json={"cash_cents": 5000, "currency": "CAD"})
+
+    result = run("agent", "top-up", "50")
+
+    shown = json.loads(result.stdout)
+    assert shown["status"] == status
+    assert "The pay link (pay_url) to give to the user:" not in result.stderr
+    assert DEFAULT_LINK_DISCLOSURE not in shown["next_step"]
+    if status == "PAID":
+        assert "Snaplii is adding it to Snaplii Cash" in shown["next_step"] and "cash" not in shown
+    elif status == "CREDITED":
+        assert shown["cash"] == "CA$50.00"
+    else:
+        assert shown["next_step"] == gateway_step
+
+
+@pytest.mark.parametrize("payment_method", ["alipay", "stablecoin"])
+def test_an_unavailable_requested_method_is_reported_without_falling_back(run, httpx_mock, payment_method):
+    httpx_mock.add_response(url=f"{API}/top-ups", method="POST", status_code=503, json={
+        "status": "error", "code": "top-up-unavailable", "message": "This payment method is unavailable.",
+    })
+
+    with pytest.raises(GatewayApiError) as refused:
+        run("agent", "top-up", "50", "--payment-method", payment_method)
+
+    assert refused.value.to_dict()["error"] == "This payment method is unavailable."
+    [request] = httpx_mock.get_requests()
+    assert json.loads(request.content) == {"amount": "50", "payment_method": payment_method}
 
 
 def test_a_payment_method_the_cli_does_not_know_is_a_usage_error_and_sends_nothing(run, httpx_mock):

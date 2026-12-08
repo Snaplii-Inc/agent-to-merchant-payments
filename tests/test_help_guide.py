@@ -191,6 +191,25 @@ def test_connect_by_phone_says_what_to_tell_the_user():
     assert "allowlisted" not in text
 
 
+def test_top_up_explains_the_default_link_without_waiting_for_a_methods_question():
+    text = " ".join(task_text("top-up").split())
+    assert "After a general request sends the default link" in text
+    assert "in the user's language: this link takes Apple Pay or Google Pay" in text
+    assert "offer a separate Alipay or USDC/USDT link" in text
+    assert "even if methods were not asked about" in text
+
+
+def test_top_up_respects_the_selected_method_and_current_payment_state():
+    text = " ".join(task_text("top-up").split())
+    assert "If a method was specified, use it" in text
+    assert "do not ask them to choose again" in text
+    assert "Follow status and next_step; poll only while CREATED or PAID" in text
+    assert "CREDITED means the money arrived" in text
+    assert "Do not ask a paid user to pay again" in text
+    assert "or promise that a failed or unavailable method will work" in text
+    assert "One unpaid top-up at a time: cancel it to change the amount or the payment method" in text
+
+
 def test_buying_keeps_the_rules_that_cost_money():
     text = task_text("buy")
     assert "{cardBrandId}-{cardTemplateId}" in text and "verbatim" in text

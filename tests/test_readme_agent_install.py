@@ -32,6 +32,23 @@ def test_verify_is_something_an_agent_can_check():
     verify = README.split("**Verify.**", 1)[1].split("\n\n", 1)[0]
     assert "What can Snaplii do" not in verify
     assert "snaplii_config_show" in verify and "config show" in verify and "new session" in verify
+    assert "snaplii_agent_connection" in verify and "agent connection" in verify
+
+
+def test_default_top_up_reply_names_alternatives_and_separate_links():
+    steps = _section("### Top-up payment methods")
+    assert "first reply after the link is created" in steps
+    assert "Apple Pay or Google Pay on this link" in steps
+    assert "Alipay or a transfer in USDC or USDT" in steps and "a different link" in steps
+    assert "Only `CREDITED` confirms" in steps
+
+
+def test_paid_phone_order_has_a_read_only_redemption_path():
+    steps = _section("### Retrieve a paid gift card")
+    assert 'snaplii agent card "$ORDER_ID"' in steps and "snaplii_agent_card" in steps
+    assert "snaplii agent orders" in steps and "snaplii_agent_orders" in steps
+    assert "`card_code`" in steps and "`pin`" in steps
+    assert "No API key or new purchase is needed" in steps
 
 
 def test_muse_gets_its_installer_command():

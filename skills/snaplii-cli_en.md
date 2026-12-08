@@ -23,7 +23,7 @@ This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no 
 
 **Connect by phone first.** When a connection is needed, use the phone connection: the user approves a link that Snaplii texts them, and needs no API key and no Snaplii account beforehand. With it the agent finds and buys gift cards, pays Canadian bills and sends money to a phone number, all under its own daily limit, set by Snaplii; it lists the cards it bought and gets their codes, reads the balance, and can top up Snaplii Cash from the chat, which no API key can. It exists in the CLI and in the local MCP server, and not in the remote MCP server. **API-key sign-in is deprecated.** Use an API key, which the user creates in the Snaplii app, only for what the phone connection cannot do: a card bought outside the phone connection (in the app or with a key); in a session that has no phone connection at all; or when the user asks for a key. An API-key session is used only for those, even when it is already set up. The Auth section below is the API-key path.
 
-**Paying for a top-up.** A top-up texts the user a pay link, and only the user pays on it. When the user asks how they can pay or top up and you have not read the payment methods in this session, look them up first (the top-up task below). Then name them all, the default first: Apple Pay or Google Pay (the default), Alipay, and a transfer of USDC or USDT (`stablecoin`), which takes minutes to arrive. Use the method the user picks.
+**Paying for a top-up.** Snaplii texts the user a payment link, and only the user pays on it. When a general top-up request successfully sends a default payment link, explain in the user's language that this link supports Apple Pay or Google Pay, and offer to request a separate link for Alipay or USDC/USDT (`stablecoin`, which takes minutes to arrive), even if they did not ask about payment methods. Do not imply those alternatives are on the default link. If the user specified a method, use it and describe that link; do not ask them to choose again. Status checks follow the actual status and `next_step`; do not repeat a payment invitation after the user has paid, and do not promise that a failed or unavailable method will work. For the commands and switching an unpaid link, read the top-up task below.
 
 {{auth}}
 
@@ -58,14 +58,14 @@ This skill carries no step-by-step procedure. The tools explain themselves: read
 ## Install
 
 - **The Snaplii app** ([iOS](https://apps.apple.com/app/snaplii/id1596924498) / [Android](https://play.google.com/store/apps/details?id=com.snaplii.app)): the user registers and loads Snaplii Cash. An API key is created there, under **More → Payment Methods → AI Payment Management → + New API Key**; keys are created, viewed and revoked only in the app. The phone connection needs no key.
-- **The CLI** is at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`). The installer keeps it off PATH on purpose, so call it by that path: a `snaplii` found on PATH (`which snaplii`, Windows `where.exe snaplii`) may be an older install. If the user installed with `--venv PATH`, use that environment instead. If the CLI is missing, install it from the release this skill belongs to:
+- **The CLI** is at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`). The installer keeps it off PATH on purpose, so call it by that path: a `snaplii` found on PATH (`which snaplii`, Windows `where.exe snaplii`) may be an older install. If the user installed with `--venv PATH`, use that environment instead. If the CLI is missing, install it from the release this skill belongs to, as [that release's README](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/v{{version}}/README.md#install-from-a-release) shows:
 
   ```bash
   git clone --depth 1 --branch v{{version}} https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
   python3 snaplii-src/scripts/install.py --source ./snaplii-src
   ```
 
-  Add `--host <agent>` from the project README's table (for example `--host openclaw`), and `--cli-only` if you will not use MCP or a plugin already provides the MCP server. If the installer's report lists an `install_skill` step and you already have this skill, skip it. Do not run `pip install` yourself: installs vary by system. When testing a candidate, keep the bundle's CLI and skill together and use the bundle's own installer. To update, see `snaplii help update`.
+  Add `--host <agent>` from the project README's table (for example `--host openclaw`), and `--cli-only` if you will not use MCP or a plugin already provides the MCP server. If the installer's report lists an `install_skill` step and you already have this skill, skip it. Do not run `pip install` yourself: installs vary by system. When testing a candidate, keep the bundle's CLI and skill together and use the bundle's own installer. To update, see `snaplii help update`. Updating the skill alone does not update the CLI or the MCP server.
 
 ## Runtime
 
