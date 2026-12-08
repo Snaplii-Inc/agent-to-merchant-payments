@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ---
 
-## [0.30.1] — Unreleased
+## [0.30.1] — 2026-12-08
 
 ### Changed
 - **A top-up names its link's wallets without being asked.** After a general top-up request sends the default link, `snaplii help top-up`, the skills, the `snaplii_agent_top_up` tool and the MCP server's instructions have the agent say that this link takes Apple Pay or Google Pay, and offer a separate link for Alipay or USDC/USDT. A method the user named is used as is, and one the gateway refuses is reported, never replaced by another. The agent follows the status (`CREATED`, `PAID`, then `CREDITED`) and does not ask a user who paid to pay again.
