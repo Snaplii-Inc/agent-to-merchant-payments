@@ -43,19 +43,6 @@ def test_default_top_up_reply_names_alternatives_and_separate_links():
     assert "Only `CREDITED` confirms" in steps
 
 
-def test_checkout_top_up_guidance_is_distinguished_from_the_published_release():
-    assert "**Source preview," not in README
-    steps = _section("### Install the updated top-up guidance")
-    assert "published release packages do not include" in steps
-    assert "Do not assume that a fresh release clone contains these changes" in steps
-    assert "git rev-parse HEAD" in steps and "same checkout" in steps
-    assert "npx --yes skills add . -g -a claude-code -y" in steps
-    assert "python3 scripts/install.py --host claude-code --source ." in steps
-    assert "help top-up" in steps and "read-only checks" in steps
-    assert "source build may report the same package version" in steps
-    assert "does not change hosted MCP" in steps
-
-
 def test_paid_phone_order_has_a_read_only_redemption_path():
     steps = _section("### Retrieve a paid gift card")
     assert 'snaplii agent card "$ORDER_ID"' in steps and "snaplii_agent_card" in steps

@@ -6,9 +6,7 @@ Snaplii lets an AI agent use prepaid **Snaplii Cash** to help a customer shop, p
 
 **Phone onboarding.** An eligible customer can register by SMS, add funds, buy a gift card and retrieve its redemption details through the same agent connection, without installing the Snaplii app or creating an API key. This flow is available in the Python command-line interface (CLI) and on local Model Context Protocol (MCP) hosts that expose the phone tools. The hosted remote MCP uses an app-issued API key.
 
-**Release v0.30.0 — 8 December 2026.** Phone onboarding, phone card retrieval, bill payments, transfers and supported top-up methods are included in the published [CLI](https://pypi.org/project/snaplii-cli/0.30.0/) and [local MCP](https://pypi.org/project/snaplii-mcp/0.30.0/) packages. The release commands below install that tag. Hosted MCP and gateway features follow their own deployments.
-
-**Top-up guidance update.** The additional customer-reply guidance in this README and its companion prompts is not included in the published release packages. To get the matching CLI, local MCP and skill instructions, [install from a checkout containing this update](#install-the-updated-top-up-guidance).
+**Release v0.30.0.** Phone onboarding, phone card retrieval, bill payments, transfers and supported top-up methods are included in the published [CLI](https://pypi.org/project/snaplii-cli/0.30.0/) and [local MCP](https://pypi.org/project/snaplii-mcp/0.30.0/) packages. The release commands below install that tag. Hosted MCP and gateway features follow their own deployments.
 
 [Try the phone flow](#phone-quick-start) · [Connect an MCP client](#remote-mcp-server-no-install) · [Install the agent skills](#install-from-a-release) · [Explore a partnership](#partner-economics)
 
@@ -121,22 +119,6 @@ For a confirmed US$1.00 SMS link, the same reply can be given in the customer’
 > US$1.00 的充值链接已发到你的手机，用这条链接可以选 Apple Pay 或 Google Pay。如果你想用支付宝，或者用 USDC、USDT 转账，我可以帮你换成对应的付款链接。
 
 One unpaid top-up can be open at a time. If the customer wants to switch, check the original status and only cancel a still-unpaid request. Wait for cancellation to succeed before requesting the chosen link. If a payment is already underway, check the original top-up for credit. If the gateway declines a method, explain the reason it returned and let the customer choose another. Only `CREDITED` confirms that funds reached Snaplii Cash.
-
-### Install the updated top-up guidance
-
-The published release packages do not include this checkout's additional top-up reply instructions. Use a checkout that contains this update, including the two linked agent prompts, the updated skills, CLI guidance and local MCP instructions. Do not assume that a fresh release clone contains these changes.
-
-From the root of that checkout, record its revision and install all components from the same checkout. The example uses Claude Code; use your agent's values from the [installation table](#install-from-a-release).
-
-```bash
-git rev-parse HEAD
-npx --yes skills add . -g -a claude-code -y
-python3 scripts/install.py --host claude-code --source .
-```
-
-For a terminal-only install, omit the skills command and use `python3 scripts/install.py --cli-only --source .`. With no Node.js, use the manual-copy procedure with this checkout's skill folders. Muse and Instinct keep their host-specific installation requirements.
-
-Use the absolute CLI path in the install report to run `help top-up`. Confirm that it says to name Apple Pay / Google Pay and offer a separate Alipay or USDC/USDT link after a general top-up request, even when the customer did not ask about payment methods. Reload the skills and restart the local MCP process; its `snaplii_agent_top_up` description should contain the same proactive guidance. These are read-only checks; no top-up needs to be created. A source build may report the same package version as the release, so verify the instructions and recorded commit. Installing this checkout does not change hosted MCP.
 
 ### Retrieve a paid gift card
 
@@ -652,8 +634,6 @@ Each English skill has one source file in `skills/`, named `snaplii-cli_en.md` o
 ## Updating
 
 When the user asks to update Snaplii, repeat the three commands with the new release tag, from a directory with no `snaplii-src` folder, so `--source` points at the new clone. On `files_in_use`, the running Snaplii server holds the files: the user closes the host and runs the report's retry command in a terminal; then open a new session. Do not use `snaplii update` here: it upgrades only the CLI, not the MCP server.
-
-To update the additional top-up guidance, use a checkout containing that update and follow [its installation and verification steps](#install-the-updated-top-up-guidance). Reinstalling the published release alone does not add checkout-only prompt changes.
 
 ---
 

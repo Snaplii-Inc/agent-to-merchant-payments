@@ -283,18 +283,14 @@ This skill carries no step-by-step procedure. The tools explain themselves: read
 ## Install
 
 - **The Snaplii app** ([iOS](https://apps.apple.com/app/snaplii/id1596924498) / [Android](https://play.google.com/store/apps/details?id=com.snaplii.app)): the user registers and loads Snaplii Cash. An API key is created there, under **More → Payment Methods → AI Payment Management → + New API Key**; keys are created, viewed and revoked only in the app. The phone connection needs no key.
-- **The CLI** is at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`). The installer keeps it off PATH on purpose, so call it by that path: a `snaplii` found on PATH (`which snaplii`, Windows `where.exe snaplii`) may be an older install. If the user installed with `--venv PATH`, use that environment instead. If the CLI is missing, first read the [root README installation instructions](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/main/README.md#install-from-a-release).
-
-  If this is an unreleased candidate or the tag below does not exist, follow the README's source instructions and keep the skill, CLI and MCP server on the same pinned revision. Do not substitute an older release. Use the following template **for a published tag only**, after verifying that the release includes the required changes:
+- **The CLI** is at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`). The installer keeps it off PATH on purpose, so call it by that path: a `snaplii` found on PATH (`which snaplii`, Windows `where.exe snaplii`) may be an older install. If the user installed with `--venv PATH`, use that environment instead. If the CLI is missing, install it from the release this skill belongs to, as [that release's README](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/v0.30.0/README.md#install-from-a-release) shows:
 
   ```bash
   git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
   python3 snaplii-src/scripts/install.py --source ./snaplii-src
   ```
 
-  Add `--host <agent>` from the project README's table (for example `--host openclaw`), and `--cli-only` if you will not use MCP or a plugin already provides the MCP server. If the installer's report lists an `install_skill` step and you already have this skill, skip it. Do not run `pip install` yourself: installs vary by system. When testing a candidate, keep the bundle's CLI and skill together and use the bundle's own installer. To update, see `snaplii help update`.
-
-  Updating the skill alone does not update the CLI or MCP server. The new top-up text in tool results requires an installed runtime that contains this change; a matching package version or an existing release tag does not prove it is included. Follow the README's source instructions for a revision containing the change until a release explicitly includes it.
+  Add `--host <agent>` from the project README's table (for example `--host openclaw`), and `--cli-only` if you will not use MCP or a plugin already provides the MCP server. If the installer's report lists an `install_skill` step and you already have this skill, skip it. Do not run `pip install` yourself: installs vary by system. When testing a candidate, keep the bundle's CLI and skill together and use the bundle's own installer. To update, see `snaplii help update`. Updating the skill alone does not update the CLI or the MCP server.
 
 ## Runtime
 

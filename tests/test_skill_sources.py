@@ -164,18 +164,12 @@ def test_the_release_tag_in_a_skill_comes_from_the_cli_version(checkout):
 
 
 @pytest.mark.parametrize("skill", SKILLS)
-def test_unreleased_skill_installation_follows_readme_without_substituting_an_old_tag(skill):
+def test_a_missing_cli_is_installed_from_the_skills_own_release(skill):
     source = (ROOT / "skills" / f"{skill}_en.md").read_text()
-    readme = source.index("README.md#install-from-a-release")
-    guard = source.index("for a published tag only")
-    template = source.index("git clone --depth 1 --branch v{{version}}")
-    assert readme < guard < template
-    assert "unreleased candidate or the tag below does not exist" in source
-    assert "follow the README's source instructions" in source
-    assert "same pinned revision" in source and "Do not substitute an older release" in source
-    assert "Updating the skill alone does not update the CLI or MCP server" in source
-    assert "requires an installed runtime that contains this change" in source
-    assert "a matching package version or an existing release tag does not prove it is included" in source
+    assert "/blob/v{{version}}/README.md#install-from-a-release" in source
+    assert "/blob/main/README.md" not in source
+    assert source.index("/blob/v{{version}}/README.md") < source.index("git clone --depth 1 --branch v{{version}}")
+    assert "Updating the skill alone does not update the CLI or the MCP server." in source
 
 
 def test_a_placeholder_the_build_cannot_fill_stops_it(checkout):
