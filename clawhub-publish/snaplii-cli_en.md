@@ -286,7 +286,7 @@ This skill carries no step-by-step procedure. The tools explain themselves: read
 - **The CLI** is at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`). The installer keeps it off PATH on purpose, so call it by that path: a `snaplii` found on PATH (`which snaplii`, Windows `where.exe snaplii`) may be an older install. If the user installed with `--venv PATH`, use that environment instead. If the CLI is missing, install it from the release this skill belongs to:
 
   ```bash
-  git clone --depth 1 --branch v0.21.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+  git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
   python3 snaplii-src/scripts/install.py --source ./snaplii-src
   ```
 

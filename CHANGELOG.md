@@ -6,7 +6,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ---
 
-## [Unreleased]
+## [0.30.0] — 2026-12-08
+
+The first release on PyPI since 0.20.3. It also carries 0.21.1, which was never published, and 0.21.0, which was yanked.
 
 ### Added
 - **The phone connection pays bills and sends money.** `snaplii agent billpay payees`, `detail`, `history`, `save`, `vouchers`, `quote`, `pay` and `result`, and `snaplii agent transfer create`, `cancel`, `finish`, `status` (with `--wait`) and `list`, take the options of `snaplii billpay` and `snaplii transfer` and need no API key. They call the gateway's `/api/agent/v1/billpay` and `/api/agent/v1/transfers` and print its answer, with each endpoint the answer names said as the command that calls it. Both count toward the agent's daily limit; `available_today` in `snaplii agent balance` still counts gift cards only. A bill payment or a transfer is never sent a second time: an answer that did not arrive, or a gateway error (5xx), is reported as `outcome: indeterminate` with what to check, and `transfer create` prints its idempotency key before it sends. A gateway that does not have these endpoints yet answers "Endpoint not found".
@@ -24,13 +26,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 - **A top-up names every payment method.** `snaplii help top-up`, the snaplii-cli skill and the `snaplii_agent_top_up` tool list Apple Pay or Google Pay (the default), Alipay and USDC/USDT, and tell an agent asked how to pay to look them up and name the default first. Alipay and stablecoin are no longer "only when the user asks".
 - The CLI's phone-connection logic moved out of the click commands into functions that the MCP server calls too (`snaplii.commands.agent_connection`, `snaplii.commands.agent_orders`). What the CLI prints is the same.
 - `snaplii help connect`, the snaplii-cli skill, the Auth section and the README no longer say the phone connection is CLI only.
+- The plugins pin `snaplii-mcp` 0.30.0 and the install commands clone `v0.30.0`. The ClawHub plugin is 1.16.0.
 
 ### Not changed
 - The remote MCP server has no phone connection: `scripts/export_remote_tools.py` lists the eleven tools as local-only and its output is the same. Instinct hides them, as it hides `snaplii_init`.
 
-## [0.21.1] — Unreleased
+## [0.21.1] — Not published
 
-The phone connection of 0.21.0, which was yanked from PyPI, with rewritten docs. The CLI and MCP code are the same as 0.21.0.
+The phone connection of 0.21.0, which was yanked from PyPI, with rewritten docs. The CLI and MCP code are the same as 0.21.0. It was never published; its changes ship in 0.30.0.
 
 ### Added
 - **`snaplii help` is the guide to the CLI, on one screen.** It lists the tasks, the commands of each by their full names, and what holds for all of them: connecting by phone (`snaplii agent connect`), topping up (`snaplii agent top-up`), connecting with an API key, finding and buying a card, owned cards and codes, the balance, bill pay, transfers and updating. `snaplii help TASK`, such as `snaplii help top-up`, gives that task's commands in order and only the rules a mistake would make costly; a command's name works as the task too. `snaplii` with no command prints the same screen as `snaplii help`. What a command's own result says (`next_step`, `retry_hint`, `next_action`) is not repeated. Tests fail when a command the CLI has is in no task, when `snaplii help` passes 30 lines, or a task 20.
