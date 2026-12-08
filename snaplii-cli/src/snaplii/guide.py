@@ -88,11 +88,14 @@ TASKS = (
   snaplii agent top-up-cancel TOP_UP_ID     takes back an unpaid top-up
 
 - It needs the phone connection: snaplii help connect.
-- Only the user pays, on the texted link. Tell them where it went, then check the status
-  every few seconds.
-- Pay with: Apple Pay or Google Pay (the default), Alipay (--payment-method alipay), or
-  USDC/USDT (--payment-method stablecoin; takes minutes). Use the one the user picks.
-- Asked how they can pay: name the default first, then the others.
+- After a general request sends the default link, say in the user's language: this link takes Apple Pay or
+  Google Pay; offer a separate Alipay or USDC/USDT link, even if methods were not asked about.
+- If a method was specified, use it; describe that link and do not ask them to choose again.
+- Only the user pays, on the texted link. Tell them where it went.
+- Methods: Apple Pay or Google Pay (default), Alipay (--payment-method alipay), or
+  USDC/USDT (--payment-method stablecoin; takes minutes).
+- Follow status and next_step; poll only while CREATED or PAID. CREDITED means the money arrived.
+- Do not ask a paid user to pay again, or promise that a failed or unavailable method will work.
 - One unpaid top-up at a time: cancel it to change the amount or the payment method.
 - An order that waited for money continues after CREDITED: snaplii agent order ORDER_ID --continue
 - With no phone connection, the user adds money in the Snaplii app: Wallet → Add Cash.

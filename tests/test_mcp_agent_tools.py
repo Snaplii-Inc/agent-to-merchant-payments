@@ -427,6 +427,11 @@ def test_top_up_returns_at_once_with_the_pay_link_and_what_to_do_in_tools(connec
     assert f"snaplii_agent_top_up_status with top_up_id {TOP_UP_ID}" in answer["next_step"]
     assert f"snaplii_agent_top_up_cancel with top_up_id {TOP_UP_ID}" in answer["next_step"]
     assert "snaplii agent " not in answer["next_step"] and "/api/" not in answer["next_step"]
+    assert "first reply to a general top-up request" in answer["next_step"]
+    assert "this link is for Apple Pay or Google Pay" in answer["next_step"]
+    assert "Alipay, or USDC/USDT if enabled by the gateway, needs a different link" in answer["next_step"]
+    assert "Switch only at their request" in answer["next_step"]
+    assert "Only CREDITED means the funds are in Snaplii Cash" in answer["next_step"]
 
 
 def test_top_up_by_alipay_names_the_payment_method(connected_config, httpx_mock):
@@ -437,6 +442,7 @@ def test_top_up_by_alipay_names_the_payment_method(connected_config, httpx_mock)
 
     assert json.loads(httpx_mock.get_request().content) == {"amount": "50", "payment_method": "alipay"}
     assert "with Alipay" in answer["next_step"]
+    assert "Apple Pay" not in answer["next_step"] and "USDC" not in answer["next_step"]
 
 
 def test_top_up_by_stablecoin_names_the_payment_method_and_says_the_transfer_takes_minutes(
@@ -449,6 +455,87 @@ def test_top_up_by_stablecoin_names_the_payment_method_and_says_the_transfer_tak
     assert json.loads(httpx_mock.get_request().content) == {"amount": "50", "payment_method": "stablecoin"}
     assert "a transfer of USDC or USDT from their own crypto wallet" in answer["next_step"]
     assert "the transfer can take several minutes to arrive" in answer["next_step"]
+    assert "Apple Pay" not in answer["next_step"] and "Alipay" not in answer["next_step"]
+
+
+@pytest.mark.parametrize("payment_method", ["unrecognized"])
+def test_top_up_does_not_invent_a_default_for_an_unidentified_method(connected_config, httpx_mock, payment_method):
+    httpx_mock.add_response(url=f"{API}/top-ups", method="POST",
+                            json=top_up("CREATED", payment_method=payment_method, pay_url="http://localhost:8080/pay/abc"))
+
+    answer = call("snaplii_agent_top_up", amount="50", payment_method="alipay")
+
+    assert "payment method is not identified" in answer["next_step"]
+    assert "Apple Pay" not in answer["next_step"] and "USDC" not in answer["next_step"]
+    [request] = httpx_mock.get_requests()
+    assert json.loads(request.content)["payment_method"] == "alipay"
+
+
+@pytest.mark.parametrize("requested, expected", [(None, "stripe"), ("alipay", "alipay"), ("stablecoin", "stablecoin")])
+def test_first_top_up_retains_request_context_when_the_gateway_omits_the_method(connected_config, httpx_mock, requested, expected):
+    response = top_up("CREATED", pay_url="http://localhost:8080/pay/abc")
+    del response["payment_method"]
+    httpx_mock.add_response(url=f"{API}/top-ups", method="POST", json=response)
+
+    arguments = {"payment_method": requested} if requested else {}
+    answer = call("snaplii_agent_top_up", amount="50", **arguments)
+
+    assert answer["payment_method"] == expected
+    if expected == "stripe":
+        assert "Alipay, or USDC/USDT if enabled by the gateway, needs a different link" in answer["next_step"]
+    else:
+        assert "Apple Pay" not in answer["next_step"]
+        assert ("with Alipay" if expected == "alipay" else "a transfer of USDC or USDT") in answer["next_step"]
+    [request] = httpx_mock.get_requests()
+    assert json.loads(request.content) == {"amount": "50", **arguments}
+
+
+def test_top_up_status_cannot_guess_a_missing_payment_method(connected_config, httpx_mock):
+    response = top_up("CREATED", pay_url="http://localhost:8080/pay/abc")
+    del response["payment_method"]
+    httpx_mock.add_response(url=f"{API}/top-ups/{TOP_UP_ID}", method="GET", json=response)
+
+    answer = call("snaplii_agent_top_up_status", top_up_id=TOP_UP_ID)
+
+    assert "payment_method" not in answer
+    assert "payment method is not identified" in answer["next_step"]
+    assert "Apple Pay" not in answer["next_step"]
+
+
+@pytest.mark.parametrize("payment_method", ["alipay", "stablecoin"])
+def test_top_up_does_not_switch_a_method_the_gateway_refused(connected_config, httpx_mock, payment_method):
+    httpx_mock.add_response(url=f"{API}/top-ups", method="POST", status_code=503, json={
+        "status": "error", "code": "top-up-unavailable", "message": "This payment method is unavailable.",
+    })
+
+    answer = call("snaplii_agent_top_up", amount="50", payment_method=payment_method)
+
+    assert answer["code"] == "top-up-unavailable"
+    assert answer["error"] == "This payment method is unavailable."
+    assert "pay_url" not in answer and "next_step" not in answer
+    [request] = httpx_mock.get_requests()
+    assert json.loads(request.content) == {"amount": "50", "payment_method": payment_method}
+
+
+@pytest.mark.parametrize("status", ["PAID", "CREDITED", "FAILED", "EXPIRED", "REVIEW", "CANCELLED"])
+def test_top_up_status_does_not_offer_payment_or_switch_links_after_created(connected_config, httpx_mock, status):
+    gateway_step = "Follow this status; do not pay again."
+    httpx_mock.add_response(url=f"{API}/top-ups/{TOP_UP_ID}", method="GET",
+                            json=top_up(status, pay_url="http://localhost:8080/pay/abc", next_step=gateway_step))
+    if status == "CREDITED":
+        httpx_mock.add_response(url=f"{API}/balance", method="GET", json={"cash_cents": 5000, "currency": "CAD"})
+
+    answer = call("snaplii_agent_top_up_status", top_up_id=TOP_UP_ID)
+
+    assert answer["status"] == status
+    assert "Give the user the link" not in answer["next_step"]
+    assert "different link" not in answer["next_step"]
+    if status == "PAID":
+        assert "Snaplii is adding it to Snaplii Cash" in answer["next_step"] and "cash" not in answer
+    elif status == "CREDITED":
+        assert answer["cash"] == "CA$50.00"
+    else:
+        assert answer["next_step"] == gateway_step
 
 
 @pytest.mark.parametrize("status, expected", [
@@ -510,9 +597,27 @@ def test_the_api_key_sign_in_tools_say_they_are_deprecated(name):
 def test_a_top_up_names_every_payment_method_with_the_default_first():
     method = tools()["snaplii_agent_top_up"].inputSchema["properties"]["payment_method"]["description"]
     assert method.startswith("stripe (the default: Apple Pay or Google Pay), alipay (Alipay), or stablecoin")
-    assert "name the default first, then the others" in method and "only when" not in method
-    assert ("(Apple Pay or Google Pay by default, Alipay, or USDC/USDT; asked how they can pay, name the default "
-            "first, then the others)") in server._PHONE_CONNECTION_INSTRUCTIONS
+    assert "Omit when unspecified; respect explicit choices" in method
+    assert "With a default link, proactively disclose" in method and "different link" in method
+    assert "user's language" in method and "If asked, list all options, default first" in method
+    assert "if enabled by the gateway" in method and "availability limits" in method
+    assert "(Apple Pay or Google Pay by default, Alipay, or USDC/USDT if enabled by the gateway)" in server._PHONE_CONNECTION_INSTRUCTIONS
+
+
+def test_top_up_instructions_disclose_the_default_link_without_forcing_a_method_question():
+    description = tools()["snaplii_agent_top_up"].description
+    assert "omit payment_method without asking first" in description
+    for text in (description, server._PHONE_CONNECTION_INSTRUCTIONS):
+        assert "respect an explicit method" in text.lower()
+        assert "conversation language" in text
+        assert "this link is for Apple Pay or Google Pay" in text
+        assert "Alipay, or USDC/USDT if enabled by the gateway, needs a different link" in text
+        assert "proactively tell the user" in text
+        assert "If asked how to pay, list all options, default first" in text
+        assert "only after cancellation of the unpaid top-up succeeds" in text
+        assert "Switch only at their request" in text
+    assert "only CREDITED means the funds are in Snaplii Cash" in description
+    assert "failed or unavailable link" in description
 
 
 

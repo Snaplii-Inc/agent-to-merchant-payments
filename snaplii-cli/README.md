@@ -79,6 +79,7 @@ snaplii transfer list
 - Bill pay flow: `payees → detail → save (returns payCode) → quote → pay → result`.
 - With the phone connection (`snaplii agent connect`), bill pay and transfers need no API key: the same commands are `snaplii agent billpay ...` and `snaplii agent transfer ...`, and they count toward the connection's daily limit.
 - A new transfer stays cancellable (`transfer cancel`) for about 5 minutes, then sends automatically; `transfer finish` sends it immediately. `transfer status --wait` polls for the outcome, but its `--timeout` defaults to 120s — pass a larger value (e.g. `--timeout 330`) to poll through the whole cancellable window.
+- For a phone top-up, read `snaplii help top-up`. After sending a default link, tell the customer it takes Apple Pay or Google Pay and offer a separate link for Alipay or USDC/USDT where available. [Payment methods and switching](../README.md#top-up-payment-methods).
 - `snaplii help` lists the tasks and the commands of each on one screen, and so does `snaplii` with no command. `snaplii help TASK` gives one task's commands in order and its rules (`connect`, `top-up`, `api-key`, `find`, `buy`, `cards`, `balance`, `bill`, `send`, `update`). `snaplii <command> --help` lists every flag.
 
 ## Commands

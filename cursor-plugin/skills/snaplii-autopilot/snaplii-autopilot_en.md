@@ -240,7 +240,9 @@ this does not delete the API key in the host's secure credential store.
 
 This skill needs both:
 
-1. **Snaplii tools:** the `snaplii_*` MCP tools, or the `snaplii` CLI at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`; it is off PATH, so call it by that path). `snaplii help` gives the commands. This skill folder does not contain the installer. If you have neither, install them from the release this skill belongs to:
+1. **Snaplii tools:** the `snaplii_*` MCP tools, or the `snaplii` CLI at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`; it is off PATH, so call it by that path). `snaplii help` gives the commands. This skill folder does not contain the installer. If you have neither, first read the [root README installation instructions](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/main/README.md#install-from-a-release).
+
+   If this is an unreleased candidate or the tag below does not exist, follow the README's source instructions and keep the skill, CLI and MCP server on the same pinned revision. Do not substitute an older release. Use the following template **for a published tag only**, after verifying that the release includes the required changes:
 
    ```bash
    git clone --depth 1 --branch v0.30.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
@@ -248,6 +250,9 @@ This skill needs both:
    ```
 
    Add `--host <agent>` from the project README's table (for example `--host openclaw`), and `--cli-only` if you will not use MCP or a plugin already provides the MCP server.
+
+   Updating the skill alone does not update the CLI or MCP server. The new top-up text in tool results requires an installed runtime that contains this change; a matching package version or an existing release tag does not prove it is included. Follow the README's source instructions for a revision containing the change until a release explicitly includes it.
+
 2. **A browser tool** in this session: your host's own browser tool, a browser MCP server such as Chrome DevTools MCP or Playwright MCP, or computer use. Check that it is really available (you can list or open pages) before promising to place an order.
 
 If there is no browser tool, do not pretend to place the order, and do not leave the user without a way forward either. Offer to help them turn on or add a browser tool in this host, then retry. If they would rather not, give them the redemption code and the exact steps to add it in the merchant app, so they finish in under a minute; choosing this is their request to see the code.
