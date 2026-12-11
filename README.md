@@ -6,7 +6,7 @@ Snaplii lets an AI agent use prepaid **Snaplii Cash** to help a customer shop, p
 
 **Phone onboarding.** An eligible customer can register by SMS, add funds, buy a gift card and retrieve its redemption details through the same agent connection, without installing the Snaplii app or creating an API key. This flow is available in the Python command-line interface (CLI) and on local Model Context Protocol (MCP) hosts that expose the phone tools. The hosted remote MCP uses an app-issued API key.
 
-**Release v0.30.1.** Phone onboarding, phone card retrieval, bill payments, transfers and supported top-up methods are included in the published [CLI](https://pypi.org/project/snaplii-cli/0.30.1/) and [local MCP](https://pypi.org/project/snaplii-mcp/0.30.1/) packages. The release commands below install that tag. Hosted MCP and gateway features follow their own deployments.
+**Release v0.31.0.** Phone onboarding, phone card retrieval, bill payments, transfers and supported top-up methods are included in the published [CLI](https://pypi.org/project/snaplii-cli/0.31.0/) and [local MCP](https://pypi.org/project/snaplii-mcp/0.31.0/) packages. The release commands below install that tag. Hosted MCP and gateway features follow their own deployments.
 
 [Try the phone flow](#phone-quick-start) · [Connect an MCP client](#remote-mcp-server-no-install) · [Install the agent skills](#install-from-a-release) · [Explore a partnership](#partner-economics)
 
@@ -45,7 +45,7 @@ Canadian accounts use CAD and US accounts use USD. The account’s country deter
 Use this path with an enabled agent name and an eligible customer phone number. The examples use a shell with Git and Python 3.8+. On local MCP hosts that expose `snaplii_agent_*`, use the corresponding tools. The hosted remote MCP and the local server in a detected Instinct runtime expose the API-key tools.
 
 ```bash
-git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+git clone --depth 1 --branch v0.31.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
 python3 snaplii-src/scripts/install.py --cli-only --source ./snaplii-src
 ```
 
@@ -168,7 +168,7 @@ Install the skills, the CLI and the MCP server from one release tag, so all thre
 - Where the table says leave it out, drop both `--host` and its value. Add `--cli-only` to the third command if your agent will not use MCP. Muse gets the CLI only by itself; Instinct needs MCP and refuses `--cli-only`.
 
 ```bash
-git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+git clone --depth 1 --branch v0.31.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
 npx --yes skills add ./snaplii-src -g -a claude-code -y
 python3 snaplii-src/scripts/install.py --host claude-code --source ./snaplii-src
 ```
@@ -275,7 +275,7 @@ For API-key access, create the key in the Snaplii mobile app. Installation itsel
 Clone the published release and run its installer (see [Install the execution layer](#install-the-execution-layer) for the Windows and no-Python variants):
 
 ```bash
-git clone --depth 1 --branch v0.30.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+git clone --depth 1 --branch v0.31.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
 python3 snaplii-src/scripts/install.py --source ./snaplii-src
 ```
 
@@ -407,11 +407,13 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | `snaplii transfer finish --order-no NO` | Send a PENDING transfer immediately |
 | `snaplii transfer status --order-no NO [--wait] [--timeout S]` | Get a transfer's state; polling defaults to a 120-second timeout |
 | `snaplii transfer list [--status S]` | List transfers, newest first |
+| `snaplii referral add CODE` | Add a referral code or a Snaplii invite link to the account. A code can be added only once and cannot be changed or removed afterwards; only new users who have not bought a gift card yet can add one |
 | `snaplii agent connect` / `connection` / `disconnect` / `balance` / `catalog` / `buy` / `order` / `top-up` / `top-up-status` / `top-up-cancel` | Connect by SMS, check the balance, buy from the live catalog, request a top-up or check the original order. [Phone quick start](#phone-quick-start) |
 | `snaplii agent orders` | Find this phone connection’s most recent 20 orders, newest first |
 | `snaplii agent card ORDER_ID` | Read the `card_code` and optional `pin` for a `PAID` order on the same connection |
 | `snaplii agent billpay payees` / `detail` / `history` / `save` / `vouchers` / `quote` / `pay` / `result` | Bill pay with the phone connection: the options of the `snaplii billpay` commands, no API key, within the connection's daily limit |
 | `snaplii agent transfer create` / `cancel` / `finish` / `status` / `list` | Transfers with the phone connection: the options of the `snaplii transfer` commands, no API key, within the connection's daily limit |
+| `snaplii agent referral add CODE` | Add a referral code with the phone connection: the same as `snaplii referral add`, no API key |
 | `snaplii update [--check]` | Check for and install a CLI update. With `--check` it only reports whether a newer version is out and how to update this install |
 | `snaplii help [TASK]` | One screen with the tasks and the commands of each (`snaplii` with no command prints the same); with a task (`snaplii help top-up`), that task's commands in order and its rules. Use `snaplii <command> --help` for command flags |
 
@@ -456,7 +458,7 @@ A key that only allows transfers cannot connect. The remote server has the payme
 
 ### MCP Server (Claude, OpenClaw, Cursor, Instinct)
 
-The local MCP server defines 52 tools. `snaplii_submit_api_key` is intended for the host’s secure card. Hosts that honor app-only visibility keep it out of the model’s tool list. Instinct hides it together with `snaplii_init`.
+The local MCP server defines 54 tools. `snaplii_submit_api_key` is intended for the host’s secure card. Hosts that honor app-only visibility keep it out of the model’s tool list. Instinct hides it together with `snaplii_init`.
 
 Twenty-six of the tools are the [phone connection](#phone-quick-start), one for each `snaplii agent` command: `snaplii_agent_connect`, `snaplii_agent_connection`, `snaplii_agent_disconnect`, `snaplii_agent_balance`, `snaplii_agent_catalog`, `snaplii_agent_buy`, `snaplii_agent_order`, `snaplii_agent_order_continue` (the command's `--continue`), `snaplii_agent_orders`, `snaplii_agent_card`, `snaplii_agent_top_up`, `snaplii_agent_top_up_status`, `snaplii_agent_top_up_cancel`, the eight `snaplii_agent_billpay_*` tools and the five `snaplii_agent_transfer_*` tools, which take the arguments of `snaplii_billpay_*` and `snaplii_transfer_*` and need no API key. They share the CLI's phone connection: a user connected in one is connected in the other. Connecting takes two calls, because a tool call cannot wait for the user as long as a command does: `snaplii_agent_connect` with `agent` and `phone` returns the `match_code` to tell the user, and the same tool without `phone` waits for their approval. Instinct hides these twenty-six too, and the remote MCP server does not have them.
 
@@ -598,6 +600,7 @@ Connect when the user asks to connect or gives a Snaplii task. For the standard 
 | `snaplii_dashboard` | Owned card inventory summary |
 | `snaplii_billpay_*` | Canada only: `payees`, `detail`, `history`, `save`, `vouchers`, `quote`, `pay`, `result` |
 | `snaplii_transfer_*` | P2P transfers: `create` (cancellable ~5 min, then auto-sends), `cancel`, `finish` (send now), `status`, `list` |
+| `snaplii_referral_add`, `snaplii_agent_referral_add` | Add a referral code or a Snaplii invite link to the account (with an API key, and through the phone connection). It can be added only once and cannot be changed or removed afterwards; only new users who have not bought a gift card yet can add one |
 | `snaplii_agent_billpay_*`, `snaplii_agent_transfer_*` | The same bill pay and transfer tools through the phone connection: no API key, within the connection's daily limit |
 | `snaplii_agent_orders`, `snaplii_agent_order` | Find recent orders on the phone connection or check one order by ID |
 | `snaplii_agent_card` | Read the redemption details of an existing `PAID` phone order by `order_id` |
