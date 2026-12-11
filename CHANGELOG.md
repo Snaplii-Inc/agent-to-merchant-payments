@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ---
 
+## [0.31.0] — 2026-12-11
+
+### Added
+- **Add a referral code.** `snaplii agent referral add CODE` (phone connection) and `snaplii referral add CODE` (API key) add a referral code or a Snaplii invite link to the user's account, and the local MCP server has the tools `snaplii_agent_referral_add` and `snaplii_referral_add`. A referral code can be added only once and cannot be changed or removed afterwards; only new users who have not bought a gift card yet can add one. The command prints `Referral code ABC123 added.`, or the reason and exits non-zero. A Snaplii service without referral codes answers that it doesn't support them yet.
+- `snaplii help referral`, the skill, the READMEs and `openapi.yaml` (`POST /v2/referral-code`) describe it. The remote tool export gains `snaplii_referral_add` (22 tools).
+- The plugins pin `snaplii-mcp` 0.31.0, which needs `snaplii-cli` 0.31.0, and the install commands clone `v0.31.0`. The ClawHub plugin is 1.17.0.
+
+---
+
 ## [0.30.1] — 2026-12-08
 
 ### Changed

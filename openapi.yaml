@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Snaplii Agent-to-Merchant Payments Gateway API
-  version: 0.30.1
+  version: 0.31.0
   description: |-
     Browse gift cards, make purchases, pay bills, and transfer funds.
     Exchange an API key for an access token to call protected operations.
@@ -72,6 +72,8 @@ tags:
   description: Canadian billers, saved instructions, vouchers, and payment results.
 - name: Transfers
   description: P2P transfers; the API key needs P2P or ALL scope.
+- name: Referral code
+  description: Adding a referral code to the user's account.
 paths:
   /v2/auth/token:
     post:
@@ -453,6 +455,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GatewayObject'
+        default:
+          $ref: '#/components/responses/GatewayError'
+  /v2/referral-code:
+    post:
+      tags:
+      - Referral code
+      operationId: addReferralCode
+      summary: Add a referral code to the user's account
+      description: Accepts a referral code or a Snaplii invite link. A referral code can be added only
+        once and cannot be changed or removed afterwards. Only new users who have not bought a gift card
+        yet can add one. Any rewards follow the referral program's rules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  description: Referral code or Snaplii invite link
+      responses:
+        '200':
+          description: The code was added. The body is {added true, referral_code}.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayObject'
+        '422':
+          description: The code was refused. The body is {added false, reason, error, error_code}.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayObject'
+        '503':
+          description: The attempt was not confirmed (reason unconfirmed), so the code may have been added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayObject'
+        '404':
+          description: This Snaplii service does not support referral codes yet.
         default:
           $ref: '#/components/responses/GatewayError'
   /v2/billpay/save:
