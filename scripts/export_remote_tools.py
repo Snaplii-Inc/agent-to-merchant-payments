@@ -41,7 +41,7 @@ BILL_PAY_TOOLS = ("snaplii_billpay_payees", "snaplii_billpay_detail", "snaplii_b
 TRANSFER_TOOLS = ("snaplii_transfer_create", "snaplii_transfer_cancel", "snaplii_transfer_finish",
                   "snaplii_transfer_status", "snaplii_transfer_list")
 REQUIRED_KEY_SCOPE = {**dict.fromkeys(GIFT_CARD_TOOLS, "ACQUIRY"), **dict.fromkeys(BILL_PAY_TOOLS, "PURCHASE"),
-                      **dict.fromkeys(TRANSFER_TOOLS, "ALL")}
+                      **dict.fromkeys(TRANSFER_TOOLS, "ALL"), "snaplii_referral_add": "ACQUIRY"}
 # Connecting and local-only views; the remote client connects through OAuth instead.
 LOCAL_ONLY = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii_submit_api_key",
               "snaplii_dashboard"}
@@ -58,6 +58,8 @@ LOCAL_ONLY |= {"snaplii_agent_billpay_payees", "snaplii_agent_billpay_detail", "
                "snaplii_agent_billpay_pay", "snaplii_agent_billpay_result", "snaplii_agent_transfer_create",
                "snaplii_agent_transfer_cancel", "snaplii_agent_transfer_finish", "snaplii_agent_transfer_status",
                "snaplii_agent_transfer_list"}
+# Adding a referral code: the remote client has snaplii_referral_add.
+LOCAL_ONLY |= {"snaplii_agent_referral_add"}
 
 _POLL_LIMIT = "stop after two minutes without a final status and tell the user to check again later"
 

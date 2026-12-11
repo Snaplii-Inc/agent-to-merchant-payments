@@ -32,8 +32,7 @@ class Task:
 
 
 OPENING = """\
-SNAPLII pays from the user's prepaid Snaplii Cash: gift cards with cashback, Canadian bills,
-and money sent to a phone number.
+SNAPLII pays from the user's prepaid Snaplii Cash: gift cards with cashback, Canadian bills, transfers.
 """
 
 ALWAYS = """\
@@ -257,6 +256,21 @@ With an API key: {SAME_WITHOUT_AGENT}; the key's scope must include P2P or ALL.
 - Status CREATING, or no answer: run the same `create` again with the --idempotency-key it
   gave. A new key can send the money twice.
 - With the phone connection a transfer counts toward the agent's daily limit.
+""",
+    ),
+    Task(
+        name="referral",
+        title="Add a referral code",
+        commands=("agent referral add",),
+        other_names=("referral-code", "invite", "invite-code", "invite-link"),
+        text=f"""\
+  snaplii agent referral add CODE_OR_LINK     adds a referral code or a Snaplii invite link
+With an API key: {SAME_WITHOUT_AGENT}, such as snaplii referral add.
+
+- A referral code can be added only once and cannot be changed or removed afterwards.
+- Only new users who have not bought a gift card yet can add one. Rewards follow the referral
+  program's rules.
+- Success prints "Referral code CODE added." A refusal prints why, and the command exits non-zero.
 """,
     ),
     Task(

@@ -57,6 +57,9 @@ If you have a browser connector (Claude Chrome connector, computer use, etc.):
 Pay utility bills, telecom, etc. from Snaplii Cash (Canada):
 1. snaplii_billpay_payees → find biller. 2. snaplii_billpay_detail → account rules. 3. snaplii_billpay_save → payCode. 4. snaplii_billpay_quote → preview savings. 5. snaplii_billpay_pay (once sent, a bill payment cannot be undone). 6. snaplii_billpay_result → status.
 
+## Referral code
+snaplii_referral_add adds a referral code or a Snaplii invite link to the user's account. A referral code can be added only once and cannot be changed or removed afterwards. Only new users who have not bought a gift card yet can add one.
+
 ## Keeping up to date
 If snaplii_config_show returns an `update_available` field, tell the user to update (pip install -U snaplii-mcp or update the plugin) and restart.
 
