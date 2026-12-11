@@ -26,10 +26,11 @@ DESTRUCTIVE = {
     "snaplii_agent_billpay_pay", "snaplii_agent_transfer_create", "snaplii_agent_transfer_finish",
     "snaplii_agent_transfer_cancel",
 }
-# Tools that change state but cannot lose anything: sign-in, saving a bill draft, and asking
+# Tools that change state but cannot lose anything: sign-in, saving a bill draft, adding a referral code, and asking
 # the user for a top-up, which moves no money until the user pays.
 ADDITIVE = {"snaplii_init", "snaplii_connect", "snaplii_submit_api_key", "snaplii_billpay_save",
-            "snaplii_agent_connect", "snaplii_agent_top_up", "snaplii_agent_billpay_save"}
+            "snaplii_agent_connect", "snaplii_agent_top_up", "snaplii_agent_billpay_save",
+            "snaplii_referral_add", "snaplii_agent_referral_add"}
 # A repeat changes nothing: connect returns already_connected, and a cancelled or
 # finished transfer stays so, as a cancelled top-up does. A fresh sign-in replaces the
 # session, so it is not here; nor is snaplii_agent_connect, which texts the user each time.

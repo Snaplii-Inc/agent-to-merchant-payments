@@ -327,6 +327,8 @@ async def _call_agent_tool(name: str, arguments: dict) -> dict:
         return agent.top_up_to_show(agent.top_up(arguments["top_up_id"]))
     if name == "snaplii_agent_top_up_cancel":
         return agent.top_up_to_show(agent.cancel_top_up(arguments["top_up_id"]))
+    if name == "snaplii_agent_referral_add":
+        return agent.add_referral_code(arguments["code"])
     return {"error": "unknown_tool", "message": f"Unknown tool: {name}"}
 
 
@@ -622,6 +624,7 @@ TOOL_ANNOTATIONS: dict[str, types.ToolAnnotations] = {
     "snaplii_billpay_quote": _hints("Quote a bill payment", read_only=True),
     "snaplii_billpay_pay": _hints("Pay a bill", destructive=True),
     "snaplii_billpay_result": _hints("Get bill payment result", read_only=True),
+    "snaplii_referral_add": _hints("Add a referral code"),
     "snaplii_transfer_create": _hints("Send Snaplii Cash to a phone number", destructive=True),
     "snaplii_transfer_cancel": _hints("Cancel a pending transfer", destructive=True, idempotent=True),
     "snaplii_transfer_finish": _hints("Send a pending transfer now", destructive=True, idempotent=True),
@@ -656,6 +659,7 @@ TOOL_ANNOTATIONS: dict[str, types.ToolAnnotations] = {
     "snaplii_agent_transfer_finish": _hints("Send a transfer now by phone connection", destructive=True, idempotent=True),
     "snaplii_agent_transfer_status": _hints("Get a transfer by phone connection", read_only=True),
     "snaplii_agent_transfer_list": _hints("List transfers by phone connection", read_only=True),
+    "snaplii_agent_referral_add": _hints("Add a referral code by phone connection"),
 }
 
 
@@ -958,6 +962,17 @@ async def list_tools() -> list[types.Tool]:
         ),
         # The phone connection: one tool for each `snaplii agent` command.
         types.Tool(
+            name="snaplii_referral_add",
+            description="Add a referral code to the user's Snaplii account. Accepts a referral code or a Snaplii invite link. A referral code can be added only once and cannot be changed or removed afterwards. Only new users who have not bought a gift card yet can add one. Any rewards follow the referral program's rules.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "code": {"type": "string", "description": "Referral code or Snaplii invite link"},
+                },
+                "required": ["code"],
+            },
+        ),
+        types.Tool(
             name="snaplii_agent_connect",
             description="Phone connection: connect this agent to the user's Snaplii account without an API key. With `phone`, Snaplii texts the user a sign-in link and this returns at once with status pending, texted_to and a match_code: tell the user that code, because the text does not contain it. They open the link and type the code to approve; a phone with no Snaplii account signs up the same way. Then call this again with the same `agent` and no `phone`: it waits about 30 seconds and returns connected (with this agent's daily limit) or pending again. Every call with `phone` starts a new sign-in and texts the user again, so give it once. A connection already held keeps working until the user approves the new one, which replaces it. Never ask the user for anything that arrives by text. If the gateway refuses, the result carries its code and message.",
             inputSchema={
@@ -1234,6 +1249,17 @@ async def list_tools() -> list[types.Tool]:
                     "page": {"type": "integer", "description": "1-based page (default 1)"},
                     "page_size": {"type": "integer", "description": "Rows per page, 1-100 (default 20)"},
                 },
+            },
+        ),
+        types.Tool(
+            name="snaplii_agent_referral_add",
+            description="Add a referral code to the user's Snaplii account. Accepts a referral code or a Snaplii invite link. A referral code can be added only once and cannot be changed or removed afterwards. Only new users who have not bought a gift card yet can add one. Any rewards follow the referral program's rules.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "code": {"type": "string", "description": "Referral code or Snaplii invite link"},
+                },
+                "required": ["code"],
             },
         ),
     ]
@@ -1734,6 +1760,10 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
             if pay_sts == "3":
                 summary["next_step"] = "Payment still processing. Wait a moment and call this tool again."
             return _text(summary)
+
+        elif name == "snaplii_referral_add":
+            client = _get_client()
+            return _text(client.referral_add(arguments["code"]))
 
         elif name == "snaplii_transfer_create":
             result = _get_client().transfer_create(
