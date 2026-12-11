@@ -32,7 +32,8 @@ BAD_CODE = {"added": False, "reason": "invalid_code", "error_code": "MCAP0127",
             "error": "This referral code isn't valid, or its referral program has ended."}
 UNCONFIRMED = {"added": False, "reason": "unconfirmed", "error_code": "",
                "error": ("Snaplii couldn't confirm whether the referral code was added. Trying again is safe: if Snaplii "
-                     "then says a referral code was already added, this one was added.")}
+                     "then says a referral code was already added, the account has a referral code, but that "
+                     "answer doesn't say which one.")}
 DESCRIPTION = ("Add a referral code to the user's Snaplii account. Accepts a referral code or a Snaplii invite link. "
                "A referral code can be added only once and cannot be changed or removed afterwards. Only new users "
                "who have not bought a gift card yet can add one. Any rewards follow the referral program's rules.")

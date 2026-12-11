@@ -195,7 +195,7 @@ def help_cmd(task):
     Without TASK: one screen with each task, its commands, and what holds for
     all of them. With TASK: that task's commands in order and its rules.
     TASK is one of: connect, top-up, api-key, find, buy, cards, balance, bill,
-    send, update. A command's name works too, such as transfer or billpay.
+    send, referral, update. A command's name works too, such as transfer or billpay.
     """
     if task is None:
         click.echo(guide.render_guide(), nl=False)

@@ -710,7 +710,7 @@ class GatewayClient:
             if e.status_code == 404:
                 raise _referral_unsupported(e) from e
             if e.status_code in (422, 503) and isinstance(e.body.get("reason"), str):
-                return {"added": False, **e.body}
+                return {**e.body, "added": False}
             raise
 
     # API keys are created and managed only in the Snaplii app, never via the CLI.
