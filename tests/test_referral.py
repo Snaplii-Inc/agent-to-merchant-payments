@@ -13,6 +13,7 @@ import server
 from conftest import AGENT_GATEWAY, connect_by_phone
 from snaplii.client import GatewayClient
 from snaplii.commands.referral import referral_add_cmd
+from snaplii.exceptions import GatewayApiError
 
 API = f"{AGENT_GATEWAY}/api/agent/v1/referral-code"
 V2 = "https://gw.test/v2/referral-code"
@@ -26,11 +27,12 @@ REFUSED = {"added": False, "reason": "not_new_user", "error_code": "MACP6003",
 INVALID = {"added": False, "reason": "invalid_code", "error_code": "",
            "error": "This referral code isn't valid, or its referral program has ended."}
 OWN_CODE = {"added": False, "reason": "own_code", "error_code": "MCAP0128",
-            "error": "This is your own referral code."}
+            "error": "A user can't add their own referral code."}
 BAD_CODE = {"added": False, "reason": "invalid_code", "error_code": "MCAP0127",
             "error": "This referral code isn't valid, or its referral program has ended."}
 UNCONFIRMED = {"added": False, "reason": "unconfirmed", "error_code": "",
-               "error": "Snaplii did not confirm whether the code was added. Check the account before trying again."}
+               "error": ("Snaplii couldn't confirm whether the referral code was added. Trying again is safe: if Snaplii "
+                     "then says a referral code was already added, this one was added.")}
 DESCRIPTION = ("Add a referral code to the user's Snaplii account. Accepts a referral code or a Snaplii invite link. "
                "A referral code can be added only once and cannot be changed or removed afterwards. Only new users "
                "who have not bought a gift card yet can add one. Any rewards follow the referral program's rules.")
@@ -124,11 +126,21 @@ def test_agent_cli_answers_a_blank_code_as_the_invalid_code_refusal(run, httpx_m
 
 
 def test_agent_cli_reports_an_invalid_argument_400(run, monkeypatch, capsys, httpx_mock):
-    httpx_mock.add_response(url=API, method="POST", status_code=400, json={"code": "invalid-arguments",
-                            "errors": [{"field": "code", "message": "must not be blank"}]})
-    status, out, err = run_cli(monkeypatch, capsys, "agent", "referral", "add", "ABC123")
+    # AgentToolRunner's 400, as a body without `code` gets it.
+    httpx_mock.add_response(url=API, method="POST", status_code=400,
+                            json={"code": "invalid-arguments", "message": "code is required"})
+    status, out, err = run_cli(monkeypatch, capsys, "agent", "referral", "add", "")
     assert status == 1 and out == ""
-    assert json.loads(err)["error"] == "code: must not be blank"
+    assert json.loads(err)["error"] == "code is required"
+
+
+def test_key_client_reports_the_v2_validation_400(key_client, httpx_mock):
+    httpx_mock.add_response(url=V2, method="POST", status_code=400,
+                            json={"errors": [{"field": "code", "message": "must be a string"}]})
+    with pytest.raises(GatewayApiError) as raised:
+        key_client.referral_add("")
+    assert raised.value.status_code == 400
+    assert raised.value.body["errors"] == [{"field": "code", "message": "must be a string"}]
 
 
 def test_agent_cli_asks_to_connect_again_on_409(run, monkeypatch, capsys, httpx_mock):
