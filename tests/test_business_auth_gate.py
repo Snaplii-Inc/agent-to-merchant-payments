@@ -45,6 +45,9 @@ OPERATIONS = [
     ("referral add ABC123", "referral_add", {"code": "ABC123"}),
 ]
 
+# The registered command an invocation with a positional argument runs: an exact name, never a prefix.
+COMMAND_NAME = {"referral add ABC123": "referral add"}
+
 # The phone connection's CLI commands (`snaplii agent`). Each needs that connection's own
 # token, not the API-key session. Its sign-in, `agent connect`, is local setup like `init`.
 PHONE_CONNECTION_OPERATIONS = [
@@ -138,12 +141,12 @@ def test_business_auth_matrix_covers_all_registered_entrypoints():
     def command_of(invocation):
         """`agent billpay pay --pay-code bill` runs "agent billpay pay"; `agent order order-1` runs "agent order"."""
         words = invocation.split(" ")
-        return next(" ".join(words[:count]) for count in (3, 2, 1) if " ".join(words[:count]) in registered)
+        return next(" ".join(words[:count]) for count in (3, 2) if " ".join(words[:count]) in registered)
 
     phone_connection = {command_of(invocation) for invocation in PHONE_CONNECTION_OPERATIONS}
     assert len(phone_connection) == len(PHONE_CONNECTION_OPERATIONS)
     assert registered - local_cli == (
-        {command_of(command.split(" --", 1)[0]) for command, _, _ in OPERATIONS} | phone_connection)
+        {COMMAND_NAME.get(command, command.split(" --", 1)[0]) for command, _, _ in OPERATIONS} | phone_connection)
     # snaplii_agent_connect is the phone connection's sign-in, and a disconnect with no connection
     # has nothing to end: neither is a business operation.
     local_mcp = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii_submit_api_key",

@@ -808,6 +808,17 @@ async def list_tools() -> list[types.Tool]:
         ),
         # ── Bill Pay ──────────────────────────────────────────────
         types.Tool(
+            name="snaplii_referral_add",
+            description="Add a referral code to the user's Snaplii account. Accepts a referral code or a Snaplii invite link. A referral code can be added only once and cannot be changed or removed afterwards. Only new users who have not bought a gift card yet can add one. Any rewards follow the referral program's rules.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "code": {"type": "string", "description": "Referral code or Snaplii invite link"},
+                },
+                "required": ["code"],
+            },
+        ),
+        types.Tool(
             name="snaplii_billpay_payees",
             description="List available bill pay payees/billers (utility companies, telecoms, etc.).",
             inputSchema={"type": "object", "properties": {}, "required": []},
@@ -961,17 +972,6 @@ async def list_tools() -> list[types.Tool]:
             },
         ),
         # The phone connection: one tool for each `snaplii agent` command.
-        types.Tool(
-            name="snaplii_referral_add",
-            description="Add a referral code to the user's Snaplii account. Accepts a referral code or a Snaplii invite link. A referral code can be added only once and cannot be changed or removed afterwards. Only new users who have not bought a gift card yet can add one. Any rewards follow the referral program's rules.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "code": {"type": "string", "description": "Referral code or Snaplii invite link"},
-                },
-                "required": ["code"],
-            },
-        ),
         types.Tool(
             name="snaplii_agent_connect",
             description="Phone connection: connect this agent to the user's Snaplii account without an API key. With `phone`, Snaplii texts the user a sign-in link and this returns at once with status pending, texted_to and a match_code: tell the user that code, because the text does not contain it. They open the link and type the code to approve; a phone with no Snaplii account signs up the same way. Then call this again with the same `agent` and no `phone`: it waits about 30 seconds and returns connected (with this agent's daily limit) or pending again. Every call with `phone` starts a new sign-in and texts the user again, so give it once. A connection already held keeps working until the user approves the new one, which replaces it. Never ask the user for anything that arrives by text. If the gateway refuses, the result carries its code and message.",

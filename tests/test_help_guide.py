@@ -17,7 +17,7 @@ import test_server_confirm as wording
 
 # The most lines `snaplii help` and one task may print. A rule that does not fit belongs in the
 # command's own result or its --help, not in a longer guide.
-OVERVIEW_LINES = 31
+OVERVIEW_LINES = 30
 TASK_LINES = 20
 LINE_WIDTH = 110
 

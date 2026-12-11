@@ -32,8 +32,7 @@ class Task:
 
 
 OPENING = """\
-SNAPLII pays from the user's prepaid Snaplii Cash: gift cards with cashback, Canadian bills,
-and money sent to a phone number.
+SNAPLII pays from the user's prepaid Snaplii Cash: gift cards with cashback, Canadian bills, transfers.
 """
 
 ALWAYS = """\

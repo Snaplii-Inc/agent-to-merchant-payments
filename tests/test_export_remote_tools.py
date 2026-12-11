@@ -50,7 +50,8 @@ def _remote_texts():
 
 def test_exports_the_22_remote_tools_and_no_local_only_tool():
     names = [t["name"] for t in _remote()["tools"]]
-    assert names == GIFT_CARD + BILL_PAY + TRANSFER + REFERRAL
+    # snaplii_referral_add follows the gift card tools and precedes bill pay, as in the gateway's tools.json.
+    assert names == GIFT_CARD + REFERRAL + BILL_PAY + TRANSFER
     assert not NOT_REMOTE & set(names)
     # Every local tool is either exported or deliberately local-only.
     assert set(_local()) == set(names) | NOT_REMOTE
