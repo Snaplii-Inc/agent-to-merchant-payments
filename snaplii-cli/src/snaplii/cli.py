@@ -16,6 +16,7 @@ from snaplii.commands.giftcard import giftcard_group
 from snaplii.commands.init import init_cmd
 from snaplii.commands.purchase import purchase_cmd
 from snaplii.commands.quote import quote_cmd
+from snaplii.commands.referral import referral_group
 from snaplii.commands.smart import smart_group
 from snaplii.commands.transfer import transfer_group
 from snaplii.config_store import ConfigStore
@@ -99,6 +100,7 @@ main.add_command(quote_cmd)
 main.add_command(smart_group)
 main.add_command(billpay_group)
 main.add_command(transfer_group)
+main.add_command(referral_group)
 main.add_command(agent_group)
 main.add_command(config_group)
 
@@ -193,7 +195,7 @@ def help_cmd(task):
     Without TASK: one screen with each task, its commands, and what holds for
     all of them. With TASK: that task's commands in order and its rules.
     TASK is one of: connect, top-up, api-key, find, buy, cards, balance, bill,
-    send, update. A command's name works too, such as transfer or billpay.
+    send, referral, update. A command's name works too, such as transfer or billpay.
     """
     if task is None:
         click.echo(guide.render_guide(), nl=False)

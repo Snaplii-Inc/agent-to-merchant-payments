@@ -13,6 +13,7 @@ from snaplii.commands.agent_orders import (
     agent_top_up_status_cmd,
 )
 from snaplii.commands.agent_payments import agent_billpay_group, agent_transfer_group
+from snaplii.commands.agent_referral import agent_referral_group
 
 
 @click.group("agent")
@@ -39,5 +40,6 @@ for command in (
     agent_top_up_cancel_cmd,
     agent_billpay_group,
     agent_transfer_group,
+    agent_referral_group,
 ):
     agent_group.add_command(command)

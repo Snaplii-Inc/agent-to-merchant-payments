@@ -16,6 +16,7 @@ BILL_PAY = ["snaplii_billpay_payees", "snaplii_billpay_detail", "snaplii_billpay
             "snaplii_billpay_vouchers", "snaplii_billpay_quote", "snaplii_billpay_pay", "snaplii_billpay_result"]
 TRANSFER = ["snaplii_transfer_create", "snaplii_transfer_cancel", "snaplii_transfer_finish",
             "snaplii_transfer_status", "snaplii_transfer_list"]
+REFERRAL = ["snaplii_referral_add"]
 NOT_REMOTE = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii_submit_api_key", "snaplii_dashboard"}
 # The phone connection's tools: the remote server's connection is an OAuth grant, not a phone.
 NOT_REMOTE |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_agent_disconnect",
@@ -23,7 +24,7 @@ NOT_REMOTE |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_age
                "snaplii_agent_order_continue", "snaplii_agent_orders", "snaplii_agent_card",
                "snaplii_agent_top_up", "snaplii_agent_top_up_status", "snaplii_agent_top_up_cancel"}
 # Its bill pay and transfer tools: the remote server has the same calls as BILL_PAY and TRANSFER.
-NOT_REMOTE |= {name.replace("snaplii_", "snaplii_agent_", 1) for name in BILL_PAY + TRANSFER}
+NOT_REMOTE |= {name.replace("snaplii_", "snaplii_agent_", 1) for name in BILL_PAY + TRANSFER + REFERRAL}
 
 BILL_NOT_CAPPED = "bill payments are not subject to it"
 
@@ -47,9 +48,10 @@ def _remote_texts():
     return texts
 
 
-def test_exports_the_21_remote_tools_and_no_local_only_tool():
+def test_exports_the_22_remote_tools_and_no_local_only_tool():
     names = [t["name"] for t in _remote()["tools"]]
-    assert names == GIFT_CARD + BILL_PAY + TRANSFER
+    # snaplii_referral_add follows the gift card tools and precedes bill pay, as in the gateway's tools.json.
+    assert names == GIFT_CARD + REFERRAL + BILL_PAY + TRANSFER
     assert not NOT_REMOTE & set(names)
     # Every local tool is either exported or deliberately local-only.
     assert set(_local()) == set(names) | NOT_REMOTE
@@ -79,7 +81,7 @@ def test_cashback_calc_title_does_not_say_best_remotely():
 def test_every_tool_names_the_key_scope_it_needs():
     scopes = {name: tool["required_key_scope"] for name, tool in _remote_tools().items()}
     assert scopes == {**{n: "ACQUIRY" for n in GIFT_CARD}, **{n: "PURCHASE" for n in BILL_PAY},
-                      **{n: "ALL" for n in TRANSFER}}
+                      **{n: "ALL" for n in TRANSFER}, **{n: "ACQUIRY" for n in REFERRAL}}
 
 
 def test_remote_text_drops_local_only_content():

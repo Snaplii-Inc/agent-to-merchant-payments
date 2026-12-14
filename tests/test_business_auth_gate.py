@@ -42,7 +42,11 @@ OPERATIONS = [
     ("transfer finish --order-no order", "transfer_finish", {"order_no": "order"}),
     ("transfer status --order-no order", "transfer_status", {"order_no": "order"}),
     ("transfer list", "transfer_list", {}),
+    ("referral add ABC123", "referral_add", {"code": "ABC123"}),
 ]
+
+# The registered command an invocation with a positional argument runs: an exact name, never a prefix.
+COMMAND_NAME = {"referral add ABC123": "referral add"}
 
 # The phone connection's CLI commands (`snaplii agent`). Each needs that connection's own
 # token, not the API-key session. Its sign-in, `agent connect`, is local setup like `init`.
@@ -71,6 +75,7 @@ PHONE_CONNECTION_OPERATIONS = [
     "agent transfer finish --order-no order",
     "agent transfer status --order-no order",
     "agent transfer list",
+    "agent referral add ABC123",
 ]
 # The same in the MCP server: the tool of each of those commands, and of `agent order --continue`.
 PHONE_CONNECTION_TOOLS = [
@@ -99,6 +104,7 @@ PHONE_CONNECTION_TOOLS = [
     ("snaplii_agent_transfer_finish", {"order_no": "order"}),
     ("snaplii_agent_transfer_status", {"order_no": "order"}),
     ("snaplii_agent_transfer_list", {}),
+    ("snaplii_agent_referral_add", {"code": "ABC123"}),
 ]
 
 
@@ -140,7 +146,7 @@ def test_business_auth_matrix_covers_all_registered_entrypoints():
     phone_connection = {command_of(invocation) for invocation in PHONE_CONNECTION_OPERATIONS}
     assert len(phone_connection) == len(PHONE_CONNECTION_OPERATIONS)
     assert registered - local_cli == (
-        {command.split(" --", 1)[0] for command, _, _ in OPERATIONS} | phone_connection)
+        {COMMAND_NAME.get(command, command.split(" --", 1)[0]) for command, _, _ in OPERATIONS} | phone_connection)
     # snaplii_agent_connect is the phone connection's sign-in, and a disconnect with no connection
     # has nothing to end: neither is a business operation.
     local_mcp = {"snaplii_config_show", "snaplii_init", "snaplii_connect", "snaplii_submit_api_key",

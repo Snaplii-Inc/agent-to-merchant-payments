@@ -154,6 +154,11 @@ class ConnectedAgent:
                 top_up["cash"] = format_money(balance["cash_cents"], balance.get("currency"))
         return top_up
 
+    def add_referral_code(self, code: str) -> dict:
+        """Adds a referral code or invite link to the user's account. Its answer says whether it was
+        added (`added`) and, when not, why (`reason`, `error`)."""
+        return self._ask(self._client.agent_referral_add, code)
+
     def _ask(self, gateway_call, *arguments) -> dict:
         try:
             return gateway_call(self._agent_token, *arguments)

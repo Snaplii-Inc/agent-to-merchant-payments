@@ -103,6 +103,14 @@ def _bill_to_pay(pay_code: str, price: str, voucher_id: str | None) -> dict:
     return body
 
 
+REFERRAL_UNSUPPORTED = "this Snaplii service doesn't support referral codes yet"
+
+
+def _referral_unsupported(not_found: GatewayApiError) -> GatewayApiError:
+    """The gateway has no referral-code endpoint: say so instead of a bare "endpoint not found"."""
+    return GatewayApiError(404, {"friendly_message": REFERRAL_UNSUPPORTED}, not_found.endpoint)
+
+
 class GatewayClient:
     def __init__(self, base_url: str, config_store: ConfigStore):
         self._base_url = auth.normalize_base_url(base_url)
@@ -690,6 +698,21 @@ class GatewayClient:
     def billpay_pay_result(self, payment_no: str) -> dict:
         return self._post("/v2/billpay/pay-result", json={"paymentNo": payment_no})
 
+    # ── Referral code ─────────────────────────────────────────────
+
+    def referral_add(self, code: str) -> dict:
+        """Adds a referral code (or an invite link) to the user's account. A refusal (422) and an
+        unconfirmed attempt (503) answer their own `reason` and `error`; they are returned, not
+        raised, so the answer reads like the 200 one with `added` false."""
+        try:
+            return self._post("/v2/referral-code", json={"code": code})
+        except GatewayApiError as e:
+            if e.status_code == 404:
+                raise _referral_unsupported(e) from e
+            if e.status_code in (422, 503) and isinstance(e.body.get("reason"), str):
+                return {**e.body, "added": False}
+            raise
+
     # API keys are created and managed only in the Snaplii app, never via the CLI.
 
     # ── P2P Transfers ─────────────────────────────────────────────
@@ -966,6 +989,20 @@ class GatewayClient:
         """Sends a PENDING transfer now instead of at auto_finish_at."""
         return self._agent_request("POST", f"/api/agent/v1/transfers/{_path_segment(order_no)}/finish",
                                    bearer=agent_token)
+
+    # A referral code added to the user's account. HTTP 200 is not "added": the answer's `added` says
+    # so, and when it is false, `reason`, `error` and `error_code` say why. Not safe to repeat blindly:
+    # a code can be added only once, so a lost answer is reported as one that may have gone through.
+
+    def agent_referral_add(self, agent_token: str, code: str) -> dict:
+        """Adds a referral code (or an invite link) to the user's account."""
+        try:
+            return self._agent_request("POST", "/api/agent/v1/referral-code", json={"code": code},
+                                       bearer=agent_token)
+        except GatewayApiError as e:
+            if e.status_code == 404:
+                raise _referral_unsupported(e) from e
+            raise
 
     def _require_agent_origin(self) -> None:
         """Refuses to send a phone-connection token to any gateway but the one its sign-in started at."""
