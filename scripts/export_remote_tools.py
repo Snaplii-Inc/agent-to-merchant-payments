@@ -58,7 +58,7 @@ LOCAL_ONLY |= {"snaplii_agent_billpay_payees", "snaplii_agent_billpay_detail", "
                "snaplii_agent_billpay_pay", "snaplii_agent_billpay_result", "snaplii_agent_transfer_create",
                "snaplii_agent_transfer_cancel", "snaplii_agent_transfer_finish", "snaplii_agent_transfer_status",
                "snaplii_agent_transfer_list"}
-# Adding a referral code: the remote client has snaplii_referral_add.
+# Adding a referral code through the phone connection is local only.
 LOCAL_ONLY |= {"snaplii_agent_referral_add"}
 
 _POLL_LIMIT = "stop after two minutes without a final status and tell the user to check again later"
