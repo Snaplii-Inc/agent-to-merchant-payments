@@ -751,7 +751,8 @@ class GatewayClient:
         return self._transfer_request("POST", f"/v2/transfers/{order_no}/cancel")
 
     def transfer_finish(self, order_no: str) -> dict:
-        """Send the transfer now; normally not needed, it sends by itself. The response is
+        """Ask for the transfer to be sent on the next background run; normally not needed,
+        it sends by itself. The response is
         still PENDING and normally settles within ~15s; poll
         transfer_get for the outcome."""
         return self._transfer_request("POST", f"/v2/transfers/{order_no}/finish")
@@ -986,7 +987,7 @@ class GatewayClient:
                                    bearer=agent_token)
 
     def finish_agent_transfer(self, agent_token: str, order_no: str) -> dict:
-        """Sends a PENDING transfer now; normally not needed, it sends by itself."""
+        """Asks for a PENDING transfer to be sent on the next background run; normally not needed."""
         return self._agent_request("POST", f"/api/agent/v1/transfers/{_path_segment(order_no)}/finish",
                                    bearer=agent_token)
 

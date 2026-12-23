@@ -61,6 +61,12 @@ def test_spec_carries_every_agent_rule():
         assert set(rule["applies_to"]) <= known, rule_id
 
 
+def test_no_transfer_text_promises_a_time_to_cancel():
+    text = flat((ROOT / "openapi.yaml").read_text())
+    assert not re.search(r"(?i)\b(5|five)[ -]?minutes?\b|undo deadline|cancel deadline|cancellable", text)
+    assert "no undo window" in text
+
+
 def test_bill_pay_rule_states_irreversibility_not_a_confirmation_script():
     rule = {r["id"]: r for r in SPEC["info"]["x-agent-rules"]}["bill_pay_irreversible"]
     text = flat(rule["rule"]).lower()

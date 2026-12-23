@@ -83,7 +83,8 @@ DESCRIPTION_EDITS = {
         f"the user it was sent; {_POLL_LIMIT}. If this call returns "
         "no result at all (timeout, dropped connection), first call snaplii_transfer_list without `status` "
         "(newest first) and look for a transfer just created with the same recipient last 4 digits and amount, "
-        "including ones already FINISHED, before deciding whether to create it again.",
+        "including ones already FINISHED. An empty list does not prove that nothing was created: do not create it "
+        "again unless the user, told that the first one may still go through, asks for it.",
     )],
     "snaplii_transfer_cancel": [(
         "then poll snaplii_transfer_status.",
@@ -94,8 +95,9 @@ DESCRIPTION_EDITS = {
         f"check snaplii_transfer_status about every 10 seconds until FINISHED, CANCELLED or FAILED; {_POLL_LIMIT}.",
     )],
     "snaplii_transfer_status": [(
-        "Poll every few seconds while PENDING/FINISHING/CANCELLING; stop at FINISHED (success), CANCELLED, or "
-        "FAILED (report fail_message to the user).",
+        "Poll every few seconds while PENDING/FINISHING/CANCELLING; stop at FINISHED "
+        "(sent; with recipient_status AWAITING_CLAIM the money is only reserved until the owner of that number registers and claims it)"
+        ", CANCELLED, or FAILED (report fail_message to the user).",
         "After snaplii_transfer_create, or when a cancel returned "
         "CANCELLING, check about every 10 seconds; stop at FINISHED (success), CANCELLED, or FAILED (report "
         "fail_message to the user). If none comes within two minutes, stop and tell the user to check again later.",
@@ -131,7 +133,8 @@ INSTRUCTION_EDITS = [
      "P2P TRANSFERS (applies only when the snaplii_transfer_* tools are listed): send Snaplii Cash to another "
      "person's phone number."),
     ("After a create that returned an order_no, poll snaplii_transfer_status every few seconds until FINISHED "
-     "(report success), CANCELLED or FAILED (report the fail_message).",
+     "(sent; with recipient_status AWAITING_CLAIM the money is only reserved until the owner of that number registers and claims it)"
+     ", CANCELLED or FAILED (report the fail_message).",
      "After a create that returned an order_no, or when a cancel returns CANCELLING, check "
      "snaplii_transfer_status about every 10 seconds until FINISHED (report success), CANCELLED, or FAILED "
      f"(report the fail_message); {_POLL_LIMIT}."),

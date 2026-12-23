@@ -154,7 +154,7 @@ If purchase fails, do not retry automatically. Common errors:
 
 ### Step 5: P2P Transfer
 
-If the user wants to send money and gave no phone number, **ask for it** — never guess. `snaplii_transfer_create` sends within seconds with no undo window, so check the number and amount against the request before calling it, then tell the user the amount and masked recipient. Disclose `cross_currency_notice` when present. Then poll `snaplii_transfer_status` every few seconds until FINISHED (report success), CANCELLED or FAILED (report the `fail_message`).
+If the user wants to send money and gave no phone number, **ask for it** — never guess. `snaplii_transfer_create` sends within seconds with no undo window, so check the number and amount against the request before calling it, then tell the user the amount and masked recipient. Disclose `cross_currency_notice` when present. Then poll `snaplii_transfer_status` every few seconds until FINISHED (sent; `recipient_status` `AWAITING_CLAIM` means only reserved until the owner of that number registers and claims it), CANCELLED or FAILED (report the `fail_message`).
 
 ### Step 6: Token Expiry
 

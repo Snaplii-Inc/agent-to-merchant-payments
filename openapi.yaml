@@ -731,7 +731,7 @@ paths:
       tags:
       - Transfers
       operationId: finishTransfer
-      summary: Request immediate settlement of a pending transfer
+      summary: Request settlement of a pending transfer on the next background run
       description: 'Normally not needed, because a transfer sends by itself within seconds. No request body is sent. The response can remain PENDING: settlement runs in
         the background, normally within about 15 seconds. Poll GET /v2/transfers/{order_no} for the outcome.'
       parameters:
@@ -1289,8 +1289,8 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Undo deadline; automatic settlement starts after this time, normally about five
-            minutes after creation.
+          description: Time from which the transfer is sent automatically, normally the moment it was
+            created. It gives no guaranteed time to cancel.
         finished_at:
           type:
           - string
