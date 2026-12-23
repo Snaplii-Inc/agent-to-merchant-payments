@@ -163,7 +163,8 @@ def test_transfer_create_promises_no_cancel_window():
     text = _remote_tools()["snaplii_transfer_create"]["description_remote"]
     assert "auto_finish_at" not in text and "cancel deadline" not in text
     assert "there is no undo window" in text
-    assert "check snaplii_transfer_status about every 10 seconds until FINISHED or FAILED" in text
+    assert "check snaplii_transfer_status about every 10 seconds until FINISHED, CANCELLED or FAILED" in text
+    assert "two minutes" in text
 
 
 def test_how_payment_works_applies_its_transfer_facts_only_when_the_transfer_tools_are_listed():

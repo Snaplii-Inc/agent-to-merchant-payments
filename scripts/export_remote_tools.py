@@ -79,8 +79,8 @@ DESCRIPTION_EDITS = {
     )],
     "snaplii_transfer_create": [(
         "check snaplii_transfer_status before telling the user it was sent.",
-        "check snaplii_transfer_status about every 10 seconds until FINISHED or FAILED before telling the user it "
-        "was sent. If this call returns "
+        "check snaplii_transfer_status about every 10 seconds until FINISHED, CANCELLED or FAILED before telling "
+        f"the user it was sent; {_POLL_LIMIT}. If this call returns "
         "no result at all (timeout, dropped connection), first call snaplii_transfer_list without `status` "
         "(newest first) and look for a transfer just created with the same recipient last 4 digits and amount, "
         "including ones already FINISHED, before deciding whether to create it again.",
@@ -90,8 +90,8 @@ DESCRIPTION_EDITS = {
         f"then check snaplii_transfer_status about every 10 seconds; {_POLL_LIMIT}.",
     )],
     "snaplii_transfer_finish": [(
-        "poll snaplii_transfer_status until FINISHED or FAILED.",
-        f"check snaplii_transfer_status about every 10 seconds until FINISHED or FAILED; {_POLL_LIMIT}.",
+        "poll snaplii_transfer_status until FINISHED, CANCELLED or FAILED.",
+        f"check snaplii_transfer_status about every 10 seconds until FINISHED, CANCELLED or FAILED; {_POLL_LIMIT}.",
     )],
     "snaplii_transfer_status": [(
         "Poll every few seconds while PENDING/FINISHING/CANCELLING; stop at FINISHED (success), CANCELLED, or "
@@ -130,9 +130,9 @@ INSTRUCTION_EDITS = [
      "or ALL).",
      "P2P TRANSFERS (applies only when the snaplii_transfer_* tools are listed): send Snaplii Cash to another "
      "person's phone number."),
-    ("After a create, poll snaplii_transfer_status every few seconds until FINISHED (report success) or FAILED "
-     "(report the fail_message).",
-     "After a create, or when a cancel returns CANCELLING, check "
+    ("After a create that returned an order_no, poll snaplii_transfer_status every few seconds until FINISHED "
+     "(report success), CANCELLED or FAILED (report the fail_message).",
+     "After a create that returned an order_no, or when a cancel returns CANCELLING, check "
      "snaplii_transfer_status about every 10 seconds until FINISHED (report success), CANCELLED, or FAILED "
      f"(report the fail_message); {_POLL_LIMIT}."),
     (" Or run the snaplii_autopilot prompt for the guided end-to-end flow.", ""),

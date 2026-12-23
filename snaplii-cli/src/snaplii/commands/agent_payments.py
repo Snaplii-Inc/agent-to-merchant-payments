@@ -375,9 +375,9 @@ def agent_transfer_cancel_cmd(ctx, order_no):
 @click.option("--order-no", required=True, help="Order number from 'agent transfer create'")
 @click.pass_context
 def agent_transfer_finish_cmd(ctx, order_no):
-    """Send a PENDING transfer now. Normally not needed: it sends by itself.
+    """Send a PENDING transfer. Normally not needed: it sends by itself.
 
-    It cannot be undone once settled.
+    It does not send a new transfer any sooner, and cannot be undone once settled.
     """
     print_json(_bills_and_transfers(ctx).finish_transfer(order_no))
 

@@ -370,7 +370,7 @@ snaplii transfer status --order-no ZZ... --wait                # Poll until FINI
 snaplii transfer list                                          # List transfers, newest first
 ```
 
-> A new transfer **sends by itself within seconds, and there is no undo window**. Check the number and the amount against the user’s request before `create`; afterwards tell the user the amount and the masked recipient. Cross-currency transfers (recipient in another country) return the exact `received_amount` / `received_currency` / `conversion_rate` and a `cross_currency_notice` in the result of `create`; show it to the user. `--wait` polls every 3 seconds and its `--timeout` defaults to 120 seconds; re-run on `wait_timed_out`. With an API key, transfers are capped by a rolling 24-hour per-key limit set in the app; with the phone connection they count toward the connection’s daily limit.
+> A new transfer **sends by itself within seconds, and there is no undo window**. Check the number and the amount against the user’s request before `create`; afterwards tell the user the amount and the masked recipient. Then read the final status: `FINISHED` with `recipient_status` `AWAITING_CLAIM` means the money is reserved until the owner of that number registers with Snaplii and claims it. Cross-currency transfers to a registered recipient return the exact `received_amount` / `received_currency` / `conversion_rate` and a `cross_currency_notice` in the result of `create`; show it to the user. `--wait` polls every 3 seconds and its `--timeout` defaults to 120 seconds; re-run on `wait_timed_out`. With an API key, transfers are capped by a rolling 24-hour per-key limit set in the app; with the phone connection they count toward the connection’s daily limit.
 
 ---
 
@@ -404,7 +404,7 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | `snaplii billpay result --payment-no NO` | Check bill payment status |
 | `snaplii transfer create --to-phone P --amount A` | Send Snaplii Cash to a phone number (sends within seconds; no undo window) |
 | `snaplii transfer cancel --order-no NO` | Cancel a transfer that is still PENDING |
-| `snaplii transfer finish --order-no NO` | Send a PENDING transfer immediately |
+| `snaplii transfer finish --order-no NO` | Send a PENDING transfer; normally not needed, and no sooner than it sends by itself |
 | `snaplii transfer status --order-no NO [--wait] [--timeout S]` | Get a transfer's state; polling defaults to a 120-second timeout |
 | `snaplii transfer list [--status S]` | List transfers, newest first |
 | `snaplii referral add CODE` | Add a referral code or a Snaplii invite link to the account. A code can be added only once and cannot be changed or removed afterwards; only new users who have not bought a gift card yet can add one |

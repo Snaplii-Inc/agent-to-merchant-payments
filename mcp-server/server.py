@@ -49,7 +49,7 @@ ITEM ID: snaplii_quote and snaplii_purchase take item_id exactly as {cardBrandId
 
 FIRST-TIME / TOP-UP (avoid friction): a brand-new user often has a $0 balance — this is normal, not an error. Never dead-end them. Warmly explain they just need to add funds in the Snaplii app (Wallet → Add Cash / Top Up), that there's nothing else to set up, and offer to re-check the balance and continue once they have. If snaplii_balance itself errors, don't block — just say you couldn't read the balance and proceed to quote, which is the real affordability check.
 
-P2P TRANSFERS: send Snaplii Cash to another person's phone number (the API key's scope must include P2P or ALL). If the user didn't give the recipient's phone number, ASK for it — never guess. snaplii_transfer_create sends the money within seconds and there is no undo window, so make sure the phone number and amount are exactly what the user asked for before calling it; afterwards tell the user the amount and the masked recipient. If the result carries cross_currency_notice (the recipient is in another country and receives a different amount/currency), disclose it to the user. snaplii_transfer_cancel works only while a transfer is still PENDING, which normally lasts seconds: never promise the user that a transfer can be cancelled. snaplii_transfer_finish is not needed: transfers send by themselves. After a create, poll snaplii_transfer_status every few seconds until FINISHED (report success) or FAILED (report the fail_message). Transfer errors already carry a meaningful message — surface it; when a create returns status CREATING, call create again with the SAME idempotency_key (never a fresh one — that can double the transfer).
+P2P TRANSFERS: send Snaplii Cash to another person's phone number (the API key's scope must include P2P or ALL). If the user didn't give the recipient's phone number, ASK for it — never guess. snaplii_transfer_create sends the money within seconds and there is no undo window, so make sure the phone number and amount are exactly what the user asked for before calling it; afterwards tell the user the amount and the masked recipient. If the result carries cross_currency_notice (the recipient is in another country and receives a different amount/currency), disclose it to the user. snaplii_transfer_cancel works only while a transfer is still PENDING, which normally lasts seconds: never promise the user that a transfer can be cancelled. snaplii_transfer_finish does not send a new transfer any sooner: transfers send by themselves. After a create that returned an order_no, poll snaplii_transfer_status every few seconds until FINISHED (report success), CANCELLED or FAILED (report the fail_message). Transfer errors already carry a meaningful message — surface it; when a create returns status CREATING, wait retry_after_seconds, then call create again with the SAME idempotency_key (never a fresh one — that can double the transfer).
 
 FULL-CHAIN ORDERING: if you can control a browser (Claude Chrome connector, computer use, etc.), after buying you may redeem the code on the merchant/delivery site and place the order. For any delivery/shipping order, EXPLICITLY confirm the delivery address with the user first (read it back; never assume a saved/default address). Pause for explicit confirmation before the final Place Order. If you have NO browser tool, don't dead-end: first OFFER to set up the Chrome connector (Settings → Connectors → enable Chrome → install "Claude for Chrome" from the Web Store → grant active-tab access), and if they decline, hand over the redemption code + how to redeem it in the app. Always leave a working path; never just error out. Or run the snaplii_autopilot prompt for the guided end-to-end flow.
 
@@ -627,7 +627,7 @@ TOOL_ANNOTATIONS: dict[str, types.ToolAnnotations] = {
     "snaplii_referral_add": _hints("Add a referral code"),
     "snaplii_transfer_create": _hints("Send Snaplii Cash to a phone number", destructive=True),
     "snaplii_transfer_cancel": _hints("Cancel a pending transfer", destructive=True, idempotent=True),
-    "snaplii_transfer_finish": _hints("Send a pending transfer now", destructive=True, idempotent=True),
+    "snaplii_transfer_finish": _hints("Send a pending transfer", destructive=True, idempotent=True),
     "snaplii_transfer_status": _hints("Get transfer status", read_only=True),
     "snaplii_transfer_list": _hints("List transfers", read_only=True),
     # The phone connection. Buying and continuing an order spend Snaplii Cash; a disconnect
@@ -939,7 +939,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_transfer_finish",
-            description="Send a PENDING transfer now. Normally not needed: transfers send by themselves within seconds of being created. Cannot be undone. Settlement runs in the background (~15s): poll snaplii_transfer_status until FINISHED or FAILED.",
+            description="Send a PENDING transfer on the next background run. Normally not needed: transfers send by themselves within seconds of being created, and this does not send a new one any sooner. Cannot be undone. Settlement runs in the background (~15s): poll snaplii_transfer_status until FINISHED, CANCELLED or FAILED.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -1219,7 +1219,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_agent_transfer_finish",
-            description="Phone connection: send a PENDING transfer now. Normally not needed: transfers send by themselves within seconds. A settled transfer cannot be undone. Settlement runs in the background (about 15 seconds): check snaplii_agent_transfer_status until FINISHED or FAILED.",
+            description="Phone connection: send a PENDING transfer on the next background run. Normally not needed: transfers send by themselves within seconds, and this does not send a new one any sooner. A settled transfer cannot be undone. Settlement runs in the background (about 15 seconds): check snaplii_agent_transfer_status until FINISHED, CANCELLED or FAILED.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -1793,8 +1793,8 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
             result = decorate_transfer(_get_client().transfer_finish(arguments["order_no"]))
             if isinstance(result, dict):
                 result["next_step"] = ("Settlement runs in the background (normally within "
-                                       "~15s). Poll snaplii_transfer_status until FINISHED "
-                                       "or FAILED.")
+                                       "~15s). Poll snaplii_transfer_status until FINISHED, "
+                                       "CANCELLED or FAILED.")
             return _text(result)
 
         elif name == "snaplii_transfer_status":

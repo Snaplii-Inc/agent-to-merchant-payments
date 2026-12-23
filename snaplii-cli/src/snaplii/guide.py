@@ -252,7 +252,8 @@ With an API key: {SAME_WITHOUT_AGENT}; the key's scope must include P2P or ALL.
 - `create` sends the money within seconds and there is no undo window: check the number and the
   amount against the user's request before running it. Never promise that it can be cancelled.
 - After `create`, tell the user the amount and `to_phone_masked`, then run `status --wait`:
-  FINISHED means it was sent.
+  FINISHED means the money left the balance; `recipient_status` AWAITING_CLAIM means it is
+  reserved until the owner of that number joins Snaplii and claims it, so tell the user that.
 - `cross_currency_notice` in the result: show it to the user.
 - Status CREATING, or no answer: run the same `create` again with the --idempotency-key it
   gave. A new key can send the money twice.

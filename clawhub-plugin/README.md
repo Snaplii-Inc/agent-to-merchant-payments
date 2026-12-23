@@ -86,7 +86,7 @@ Send Snaplii Cash to another Snaplii user's phone number. Requires an API key wh
 |------|-----------|-------------|
 | `snaplii_transfer_create` | `to_phone`, `amount` (required); `remark`, `idempotency_key` (optional) | Create a transfer that sends itself within seconds. Check the phone number and amount against the user's request first; afterwards tell the user the amount and masked recipient. Pass `idempotency_key` ONLY when retrying the identical request after a CREATING result — never a fresh key. If the result carries `cross_currency_notice` (recipient in another country receives a different amount/currency), disclose it. |
 | `snaplii_transfer_cancel` | `order_no` (required) | Cancel a transfer that is still PENDING, usually only for seconds. `CANCELLING` = accepted but unconfirmed — poll status. |
-| `snaplii_transfer_finish` | `order_no` (required) | Normally not needed: transfers send by themselves. After it, poll `snaplii_transfer_status` until FINISHED or FAILED. |
+| `snaplii_transfer_finish` | `order_no` (required) | Normally not needed: transfers send by themselves. After it, poll `snaplii_transfer_status` until FINISHED, CANCELLED or FAILED. |
 | `snaplii_transfer_status` | `order_no` (required) | One transfer's state. Poll every few seconds while PENDING/FINISHING; stop at FINISHED / CANCELLED / FAILED (report `fail_message` on failure). |
 | `snaplii_transfer_list` | `status`, `page`, `page_size` (optional) | List transfers, newest first. |
 
@@ -154,7 +154,7 @@ If purchase fails, do not retry automatically. Common errors:
 
 ### Step 5: P2P Transfer
 
-If the user wants to send money and gave no phone number, **ask for it** — never guess. `snaplii_transfer_create` sends within seconds with no undo window, so check the number and amount against the request before calling it, then tell the user the amount and masked recipient. Disclose `cross_currency_notice` when present. Then poll `snaplii_transfer_status` every few seconds until FINISHED (report success) or FAILED (report the `fail_message`).
+If the user wants to send money and gave no phone number, **ask for it** — never guess. `snaplii_transfer_create` sends within seconds with no undo window, so check the number and amount against the request before calling it, then tell the user the amount and masked recipient. Disclose `cross_currency_notice` when present. Then poll `snaplii_transfer_status` every few seconds until FINISHED (report success), CANCELLED or FAILED (report the `fail_message`).
 
 ### Step 6: Token Expiry
 

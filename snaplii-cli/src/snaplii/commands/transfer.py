@@ -42,7 +42,9 @@ def decorate_transfer(resp):
     """
     if not isinstance(resp, dict):
         return resp
-    if (resp.get("received_amount") and resp.get("amount")
+    # The quote's figures say nothing about a transfer that did not go through.
+    if (resp.get("status") not in ("FAILED", "CANCELLED")
+            and resp.get("received_amount") and resp.get("amount")
             and (resp.get("received_currency") != resp.get("currency")
                  or resp.get("received_amount") != resp.get("amount"))):
         notice = (
@@ -129,9 +131,9 @@ def cancel_cmd(ctx, order_no):
 @click.option("--order-no", required=True, help="Order number from 'transfer create'")
 @click.pass_context
 def finish_cmd(ctx, order_no):
-    """Send a PENDING transfer now. Normally not needed: it sends by itself.
+    """Send a PENDING transfer. Normally not needed: it sends by itself.
 
-    It cannot be undone once settled.
+    It does not send a new transfer any sooner, and cannot be undone once settled.
     """
     client: GatewayClient = ctx.obj["client"]
     resp = decorate_transfer(client.transfer_finish(order_no))

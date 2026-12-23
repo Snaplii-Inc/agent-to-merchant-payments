@@ -281,7 +281,7 @@ def test_the_guide_gives_facts_and_no_confirmation_directives():
     (billpay.quote_cmd, ("`you_pay`",)),
     (transfer.transfer_group, ("P2P or ALL", "snaplii help send")),
     (transfer.create_cmd, ("`cross_currency_notice`", "no undo window", "never a new one")),
-    (transfer.status_cmd, ("`wait_timed_out: true`")),
+    (transfer.status_cmd, ("`wait_timed_out: true`",)),
 ])
 def test_command_help_says_what_the_one_line_left_out(command, needles):
     help_text = flat(CliRunner().invoke(command, ["--help"]).output)
