@@ -6,10 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ---
 
-## [Unreleased]
+## [0.31.1] — Unreleased
 
 ### Changed
 - **Transfers send within seconds, with no undo window.** The gateway no longer waits about 5 minutes before it sends a P2P transfer. The CLI help, `snaplii help send`, the MCP server instructions and tool descriptions, the skill, the READMEs and `openapi.yaml` now say so, tell the agent to check the phone number and amount before creating a transfer, and no longer promise that it can be cancelled. `transfer cancel` still works while a transfer is `PENDING`.
+- The plugins pin `snaplii-mcp` 0.31.1, which needs `snaplii-cli` 0.31.1, and the install commands clone `v0.31.1`. The ClawHub plugin is 1.17.1.
 
 ---
 
