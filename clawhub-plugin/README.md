@@ -6,7 +6,7 @@
 
 ## Safe by design
 
-Spending is **only** from the user's **prepaid Snaplii Cash balance** — no credit card is charged, and the API key is scoped and revocable. The hard daily limit set in the app only covers gift cards; bill payments are not subject to it, and transfers have a separate rolling 24-hour per-key limit. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A transfer stays cancellable for a ~5-minute window, then sends itself.
+Spending is **only** from the user's **prepaid Snaplii Cash balance** — no credit card is charged, and the API key is scoped and revocable. The hard daily limit set in the app only covers gift cards; bill payments are not subject to it, and transfers have a separate rolling 24-hour per-key limit. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A transfer sends itself within seconds and cannot be undone.
 
 ## Two ways to use it
 
@@ -80,13 +80,13 @@ Pay utility bills, telecoms, etc. from Snaplii Cash — same payment rail as gif
 
 ### P2P Transfers
 
-Send Snaplii Cash to another Snaplii user's phone number. Requires an API key whose scope includes `P2P` or `ALL`. A transfer is created with a **~5-minute undo window**: the user can cancel it until `auto_finish_at`, after which it sends automatically. Transfers are capped by a rolling 24-hour per-key limit.
+Send Snaplii Cash to another Snaplii user's phone number. Requires an API key whose scope includes `P2P` or `ALL`. A transfer **sends itself within seconds, and there is no undo window**. Transfers are capped by a rolling 24-hour per-key limit.
 
 | Tool | Parameters | Description |
 |------|-----------|-------------|
-| `snaplii_transfer_create` | `to_phone`, `amount` (required); `remark`, `idempotency_key` (optional) | Create a transfer (PENDING, cancellable ~5 min, then auto-sends). Always tell the user the amount, masked recipient, and cancel deadline. Pass `idempotency_key` ONLY when retrying the identical request after a CREATING result — never a fresh key. If the result carries `cross_currency_notice` (recipient in another country receives a different amount/currency), disclose it and let the user keep or cancel. |
-| `snaplii_transfer_cancel` | `order_no` (required) | Cancel a PENDING transfer within the undo window. `CANCELLING` = accepted but unconfirmed — poll status. |
-| `snaplii_transfer_finish` | `order_no` (required) | Send NOW. **Only on the user's explicit ask** — then poll `snaplii_transfer_status` until FINISHED or FAILED. |
+| `snaplii_transfer_create` | `to_phone`, `amount` (required); `remark`, `idempotency_key` (optional) | Create a transfer that sends itself within seconds. Check the phone number and amount against the user's request first; afterwards tell the user the amount and masked recipient. Pass `idempotency_key` ONLY when retrying the identical request after a CREATING result — never a fresh key. If the result carries `cross_currency_notice` (recipient in another country receives a different amount/currency), disclose it. |
+| `snaplii_transfer_cancel` | `order_no` (required) | Cancel a transfer that is still PENDING, usually only for seconds. `CANCELLING` = accepted but unconfirmed — poll status. |
+| `snaplii_transfer_finish` | `order_no` (required) | Normally not needed: transfers send by themselves. After it, poll `snaplii_transfer_status` until FINISHED or FAILED. |
 | `snaplii_transfer_status` | `order_no` (required) | One transfer's state. Poll every few seconds while PENDING/FINISHING; stop at FINISHED / CANCELLED / FAILED (report `fail_message` on failure). |
 | `snaplii_transfer_list` | `status`, `page`, `page_size` (optional) | List transfers, newest first. |
 
@@ -117,7 +117,7 @@ A second connection that needs no API key: the user approves a link that Snaplii
 | `snaplii_agent_top_up_status` | `top_up_id` (required) | A top-up as it is now; once `CREDITED`, also the cash balance. |
 | `snaplii_agent_top_up_cancel` | `top_up_id` (required) | Takes back a top-up nobody paid yet. |
 | `snaplii_agent_billpay_payees`, `_detail`, `_history`, `_save`, `_vouchers`, `_quote`, `_pay`, `_result` | Those of the `snaplii_billpay_*` tool of the same name | Bill pay through the phone connection. A bill counts toward the agent's daily limit; once sent, it cannot be undone. |
-| `snaplii_agent_transfer_create`, `_cancel`, `_finish`, `_status`, `_list` | Those of the `snaplii_transfer_*` tool of the same name | Transfers through the phone connection, with the same 5-minute undo window. A transfer counts toward the agent's daily limit. `create` returns the `idempotency_key` it used. |
+| `snaplii_agent_transfer_create`, `_cancel`, `_finish`, `_status`, `_list` | Those of the `snaplii_transfer_*` tool of the same name | Transfers through the phone connection, which also send within seconds with no undo window. A transfer counts toward the agent's daily limit. `create` returns the `idempotency_key` it used. |
 
 ### API Keys
 
@@ -154,7 +154,7 @@ If purchase fails, do not retry automatically. Common errors:
 
 ### Step 5: P2P Transfer
 
-If the user wants to send money and gave no phone number, **ask for it** — never guess. Call `snaplii_transfer_create`, then tell the user the amount, masked recipient, and the cancel deadline (`auto_finish_at`, ~5 min). Disclose `cross_currency_notice` when present and let the user keep or cancel. Call `snaplii_transfer_finish` only when the user explicitly says send now. Once finished early or past `auto_finish_at`, poll `snaplii_transfer_status` every few seconds until FINISHED (report success) or FAILED (report the `fail_message`).
+If the user wants to send money and gave no phone number, **ask for it** — never guess. `snaplii_transfer_create` sends within seconds with no undo window, so check the number and amount against the request before calling it, then tell the user the amount and masked recipient. Disclose `cross_currency_notice` when present. Then poll `snaplii_transfer_status` every few seconds until FINISHED (report success) or FAILED (report the `fail_message`).
 
 ### Step 6: Token Expiry
 

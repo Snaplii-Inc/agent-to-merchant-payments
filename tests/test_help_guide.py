@@ -231,11 +231,11 @@ def test_bill_pay_gives_the_order_and_what_cannot_be_undone():
         assert needle in text, needle
 
 
-def test_sending_money_keeps_the_undo_window_and_the_same_key():
+def test_sending_money_says_there_is_no_undo_window_and_keeps_the_same_key():
     text = task_text("send")
-    for needle in ("`auto_finish_at`", "`to_phone_masked`", "`cross_currency_notice`", "about 5 minutes",
-                   "only when the user asked to send now", "--idempotency-key",
-                   "A new key can send the money twice", "--timeout 330", "never guess one",
+    for needle in ("`to_phone_masked`", "`cross_currency_notice`", "within seconds", "no undo window",
+                   "Never promise that it can be cancelled", "--idempotency-key",
+                   "A new key can send the money twice", "status --wait", "never guess one",
                    "the key's scope must include P2P or ALL"):
         assert needle in text, needle
 
@@ -262,7 +262,7 @@ def test_the_guide_gives_facts_and_no_confirmation_directives():
     for phrase in wording.BILL_CAPPED:
         assert phrase not in everything, phrase
     # The first screen carries the facts an agent judges by.
-    for fact in ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes",
+    for fact in ("prepaid", "daily limit", "revocable", "cannot be undone", "within seconds",
                  wording.BILL_NOT_CAPPED, "next_step, retry_hint or next_action"):
         assert fact in flat(OVERVIEW.lower()) or fact in flat(OVERVIEW), fact
     assert "/Users/" not in everything and "c:\\" not in everything
@@ -280,8 +280,8 @@ def test_the_guide_gives_facts_and_no_confirmation_directives():
     (billpay.save_cmd, ("`payCode`", "Nothing is paid yet")),
     (billpay.quote_cmd, ("`you_pay`",)),
     (transfer.transfer_group, ("P2P or ALL", "snaplii help send")),
-    (transfer.create_cmd, ("`cross_currency_notice`", "`auto_finish_at`", "never a new one")),
-    (transfer.status_cmd, ("330", "`wait_timed_out: true`")),
+    (transfer.create_cmd, ("`cross_currency_notice`", "no undo window", "never a new one")),
+    (transfer.status_cmd, ("`wait_timed_out: true`")),
 ])
 def test_command_help_says_what_the_one_line_left_out(command, needles):
     help_text = flat(CliRunner().invoke(command, ["--help"]).output)

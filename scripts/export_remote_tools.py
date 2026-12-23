@@ -78,9 +78,9 @@ DESCRIPTION_EDITS = {
         "Calculate the cashback Snaplii gives and the effective cost for a brand and amount.",
     )],
     "snaplii_transfer_create": [(
-        "Only call snaplii_transfer_finish when the user explicitly asks to send now.",
-        "Only call snaplii_transfer_finish when the user explicitly asks to send now. Do not poll a PENDING "
-        "transfer inside its cancel window (see snaplii_transfer_status for when to check). If this call returns "
+        "check snaplii_transfer_status before telling the user it was sent.",
+        "check snaplii_transfer_status about every 10 seconds until FINISHED or FAILED before telling the user it "
+        "was sent. If this call returns "
         "no result at all (timeout, dropped connection), first call snaplii_transfer_list without `status` "
         "(newest first) and look for a transfer just created with the same recipient last 4 digits and amount, "
         "including ones already FINISHED, before deciding whether to create it again.",
@@ -96,8 +96,7 @@ DESCRIPTION_EDITS = {
     "snaplii_transfer_status": [(
         "Poll every few seconds while PENDING/FINISHING/CANCELLING; stop at FINISHED (success), CANCELLED, or "
         "FAILED (report fail_message to the user).",
-        "Do not poll a PENDING transfer inside its cancel window (before auto_finish_at): telling the user the "
-        "deadline is enough. After auto_finish_at, after snaplii_transfer_finish, or when a cancel returned "
+        "After snaplii_transfer_create, or when a cancel returned "
         "CANCELLING, check about every 10 seconds; stop at FINISHED (success), CANCELLED, or FAILED (report "
         "fail_message to the user). If none comes within two minutes, stop and tell the user to check again later.",
     )],
@@ -131,10 +130,9 @@ INSTRUCTION_EDITS = [
      "or ALL).",
      "P2P TRANSFERS (applies only when the snaplii_transfer_* tools are listed): send Snaplii Cash to another "
      "person's phone number."),
-    (", then poll snaplii_transfer_status every few seconds until FINISHED (report success) or FAILED (report "
-     "the fail_message). Once auto_finish_at passes, poll the same way to confirm the outcome.",
-     ". Do not poll while the transfer is inside its cancel window: telling the user the deadline is enough. "
-     "After auto_finish_at passes, after snaplii_transfer_finish, or when a cancel returns CANCELLING, check "
+    ("After a create, poll snaplii_transfer_status every few seconds until FINISHED (report success) or FAILED "
+     "(report the fail_message).",
+     "After a create, or when a cancel returns CANCELLING, check "
      "snaplii_transfer_status about every 10 seconds until FINISHED (report success), CANCELLED, or FAILED "
      f"(report the fail_message); {_POLL_LIMIT}."),
     (" Or run the snaplii_autopilot prompt for the guided end-to-end flow.", ""),

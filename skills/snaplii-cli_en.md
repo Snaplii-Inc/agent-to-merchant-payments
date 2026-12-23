@@ -15,7 +15,7 @@ A customer who plans to spend at a merchant can buy that merchant’s gift card 
 
 ## How payment works
 
-This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no credit card is ever charged. With the phone connection, gift cards, bill payments and transfers all count toward the agent's daily limit. An API key is scoped and revocable. The **hard daily limit the user set in the app** for a key only covers gift cards; bill payments are not subject to it, and transfers with a key are capped by a rolling 24-hour per-key transfer limit. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A P2P transfer stays cancellable for about 5 minutes, then sends itself.
+This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no credit card is ever charged. With the phone connection, gift cards, bill payments and transfers all count toward the agent's daily limit. An API key is scoped and revocable. The **hard daily limit the user set in the app** for a key only covers gift cards; bill payments are not subject to it, and transfers with a key are capped by a rolling 24-hour per-key transfer limit. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A P2P transfer sends itself within seconds and cannot be undone.
 
 **Using the card.** For a gift-card-only request, report the card purchased and where the customer can redeem it. Snaplii gives the card's redemption code; it does not place the order on the merchant's app or site. When the customer asks the agent to place a merchant order, the Snaplii Autopilot skill handles browser checkout with the required account access.
 

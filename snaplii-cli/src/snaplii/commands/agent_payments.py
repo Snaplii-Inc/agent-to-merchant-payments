@@ -329,8 +329,8 @@ def agent_billpay_result_cmd(ctx, payment_no):
 def agent_transfer_group():
     """Send Snaplii Cash to a phone number, with the phone connection.
 
-    A new transfer stays cancellable until auto_finish_at (~5 minutes), then
-    the gateway sends it automatically. 'finish' sends it immediately.
+    A new transfer sends by itself within seconds and cannot be undone after
+    that. 'cancel' works only while it is still PENDING.
     Transfers count toward this agent's daily limit.
     More: snaplii help send
     """
@@ -347,13 +347,12 @@ def agent_transfer_group():
                    "not known). Omit otherwise: a fresh key is made for each request.")
 @click.pass_context
 def agent_transfer_create_cmd(ctx, to_phone, amount, remark, idempotency_key):
-    """Create a transfer (cancellable ~5 min, then sends automatically).
+    """Create a transfer: it sends by itself within seconds (no undo window).
 
-    The result gives the amount, the masked recipient (`to_phone_masked`) and
-    the time until which it can be cancelled (`auto_finish_at`): tell the user
-    all three. A `cross_currency_notice` in the result means the recipient
-    receives another amount and currency: show it to the user, who keeps or
-    cancels the transfer. A `status` of CREATING means the outcome is not
+    Check the number and the amount against the user's request first. The
+    result gives the amount and the masked recipient (`to_phone_masked`): tell
+    the user both. A `cross_currency_notice` in the result means the recipient
+    receives another amount and currency: show it to the user. A `status` of CREATING means the outcome is not
     known yet: run this again with the same --idempotency-key, never a new
     one. A `retry_hint` in the answer says which key a retry takes.
     """
@@ -368,7 +367,7 @@ def agent_transfer_create_cmd(ctx, to_phone, amount, remark, idempotency_key):
 @click.option("--order-no", required=True, help="Order number from 'agent transfer create'")
 @click.pass_context
 def agent_transfer_cancel_cmd(ctx, order_no):
-    """Cancel a PENDING transfer (allowed until auto_finish_at)."""
+    """Cancel a transfer that is still PENDING (usually only for seconds)."""
     print_json(_bills_and_transfers(ctx).cancel_transfer(order_no))
 
 
@@ -376,9 +375,9 @@ def agent_transfer_cancel_cmd(ctx, order_no):
 @click.option("--order-no", required=True, help="Order number from 'agent transfer create'")
 @click.pass_context
 def agent_transfer_finish_cmd(ctx, order_no):
-    """Send the transfer NOW (only when the user explicitly asks).
+    """Send a PENDING transfer now. Normally not needed: it sends by itself.
 
-    This shortens the undo window and cannot be undone once settled.
+    It cannot be undone once settled.
     """
     print_json(_bills_and_transfers(ctx).finish_transfer(order_no))
 
@@ -393,9 +392,9 @@ def agent_transfer_finish_cmd(ctx, order_no):
 def agent_transfer_status_cmd(ctx, order_no, wait, timeout):
     """Get one transfer; --wait polls until it reaches a terminal state.
 
-    --timeout is shorter than the undo window: right after `agent transfer create`,
-    use about 330 to wait until the transfer has sent itself. An answer with
-    `wait_timed_out: true` is not an error; run the same command again.
+    The default --timeout is enough to use right after `agent transfer create`.
+    An answer with `wait_timed_out: true` is not an error; run the same
+    command again.
     FAILED carries the reason in `fail_message`.
     """
     agent = _bills_and_transfers(ctx)

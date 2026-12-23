@@ -93,7 +93,7 @@ snaplii agent order "$ORDER_ID" --continue
 
 ```bash
 snaplii agent billpay payees                                                 # then detail, save, quote, pay, result
-snaplii agent transfer create --to-phone "$RECIPIENT_PHONE" --amount 12.50   # cancellable ~5 min, then auto-sends
+snaplii agent transfer create --to-phone "$RECIPIENT_PHONE" --amount 12.50   # sends within seconds; no undo window
 ```
 
 A submitted bill payment cannot be undone. Verify the biller, account, amount and quoted charge against the customer’s request before paying. Inspect the returned status and business fields even on HTTP 200. A `warning` can indicate insufficient funds, an `error` or `code` can explain a refusal, and `outcome: indeterminate` means the payment may have gone through. [Recover an uncertain payment](#security) before taking another action.
@@ -363,14 +363,14 @@ snaplii billpay result --payment-no PSP...                                   # C
 Available in Canada and the United States: send Snaplii Cash to another Snaplii user's phone number. With an API key, its scope must be `P2P` or `ALL`. With the phone connection, the same commands are `snaplii agent transfer ...` and need no API key.
 
 ```bash
-snaplii transfer create --to-phone "$RECIPIENT_PHONE" --amount 12.50   # Cancellable ~5 min, then auto-sends
-snaplii transfer cancel --order-no ZZ...                       # Undo within the window
-snaplii transfer finish --order-no ZZ...                       # Send NOW; only when the user explicitly asks
-snaplii transfer status --order-no ZZ... --wait --timeout 330  # Poll until FINISHED / CANCELLED / FAILED
+snaplii transfer create --to-phone "$RECIPIENT_PHONE" --amount 12.50   # Sends within seconds; no undo window
+snaplii transfer cancel --order-no ZZ...                       # Only while it is still PENDING
+snaplii transfer finish --order-no ZZ...                       # Normally not needed: it sends by itself
+snaplii transfer status --order-no ZZ... --wait                # Poll until FINISHED / CANCELLED / FAILED
 snaplii transfer list                                          # List transfers, newest first
 ```
 
-> A new transfer stays **cancellable until `auto_finish_at`** (~5 minutes), then the gateway sends it automatically. After `create`, tell the user the amount, the masked recipient, and that deadline. Cross-currency transfers (recipient in another country) return the exact `received_amount` / `received_currency` / `conversion_rate` and a `cross_currency_notice` up front; show it and let the user keep or cancel. `--wait` polls every 3 seconds and its `--timeout` defaults to 120 seconds, shorter than the window, so size it to the time left plus settlement (about 330 right after `create`) or re-run on `wait_timed_out`. With an API key, transfers are capped by a rolling 24-hour per-key limit set in the app; with the phone connection they count toward the connection’s daily limit.
+> A new transfer **sends by itself within seconds, and there is no undo window**. Check the number and the amount against the user’s request before `create`; afterwards tell the user the amount and the masked recipient. Cross-currency transfers (recipient in another country) return the exact `received_amount` / `received_currency` / `conversion_rate` and a `cross_currency_notice` in the result of `create`; show it to the user. `--wait` polls every 3 seconds and its `--timeout` defaults to 120 seconds; re-run on `wait_timed_out`. With an API key, transfers are capped by a rolling 24-hour per-key limit set in the app; with the phone connection they count toward the connection’s daily limit.
 
 ---
 
@@ -402,8 +402,8 @@ Most business commands write their result as JSON on stdout, with errors on stde
 | `snaplii billpay quote --pay-code PC --price P` | Preview bill price with voucher/cashback |
 | `snaplii billpay pay --pay-code PC --price P` | Canada only: pay the bill from Snaplii Cash |
 | `snaplii billpay result --payment-no NO` | Check bill payment status |
-| `snaplii transfer create --to-phone P --amount A` | Send Snaplii Cash to a phone number (cancellable ~5 min, then auto-sends) |
-| `snaplii transfer cancel --order-no NO` | Cancel a PENDING transfer within the undo window |
+| `snaplii transfer create --to-phone P --amount A` | Send Snaplii Cash to a phone number (sends within seconds; no undo window) |
+| `snaplii transfer cancel --order-no NO` | Cancel a transfer that is still PENDING |
 | `snaplii transfer finish --order-no NO` | Send a PENDING transfer immediately |
 | `snaplii transfer status --order-no NO [--wait] [--timeout S]` | Get a transfer's state; polling defaults to a 120-second timeout |
 | `snaplii transfer list [--status S]` | List transfers, newest first |
@@ -599,7 +599,7 @@ Connect when the user asks to connect or gives a Snaplii task. For the standard 
 | `snaplii_cashback_calc` | Calculate cashback savings |
 | `snaplii_dashboard` | Owned card inventory summary |
 | `snaplii_billpay_*` | Canada only: `payees`, `detail`, `history`, `save`, `vouchers`, `quote`, `pay`, `result` |
-| `snaplii_transfer_*` | P2P transfers: `create` (cancellable ~5 min, then auto-sends), `cancel`, `finish` (send now), `status`, `list` |
+| `snaplii_transfer_*` | P2P transfers: `create` (sends within seconds; no undo window), `cancel` (only while still PENDING), `finish`, `status`, `list` |
 | `snaplii_referral_add`, `snaplii_agent_referral_add` | Add a referral code or a Snaplii invite link to the account (with an API key, and through the phone connection). It can be added only once and cannot be changed or removed afterwards; only new users who have not bought a gift card yet can add one |
 | `snaplii_agent_billpay_*`, `snaplii_agent_transfer_*` | The same bill pay and transfer tools through the phone connection: no API key, within the connection's daily limit |
 | `snaplii_agent_orders`, `snaplii_agent_order` | Find recent orders on the phone connection or check one order by ID |

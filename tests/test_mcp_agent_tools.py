@@ -659,7 +659,7 @@ BILL = {"payee_code": "PE01015", "first_name": "Alex", "last_name": "Chen", "amo
 
 def test_the_instructions_say_the_phone_connection_pays_bills_and_sends_money():
     told = server._PHONE_CONNECTION_INSTRUCTIONS
-    for fact in ("snaplii_agent_billpay_*", "snaplii_agent_transfer_*", "cannot be undone", "about 5 minutes",
+    for fact in ("snaplii_agent_billpay_*", "snaplii_agent_transfer_*", "cannot be undone", "within seconds",
                  "count toward this agent's daily limit", "for gift cards only"):
         assert fact in told, fact
 
