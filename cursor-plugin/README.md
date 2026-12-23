@@ -18,7 +18,7 @@ Agent-to-Merchant (A2M) payments by Snaplii Inc. A payment layer for AI agents: 
 | Pay a merchant with the card | Redeem the code on the merchant or delivery site and place the order; needs a browser-automation tool and the `snaplii-autopilot` skill | Yes | Yes | `PAY_WRITE` |
 | Check balance and cards | Spendable Snaplii Cash, owned cards, cashback estimates | Yes | Yes | `PAY_READ` |
 | Pay bills | Supported utility, telecom and other billers, paid from Snaplii Cash; once sent, a bill payment cannot be undone | Yes | No | `PAY_WRITE` |
-| Send money (P2P) | Send Snaplii Cash to another Snaplii user's phone number; cancellable for about 5 minutes, then it sends itself | Yes | Yes | `P2P` or `ALL` |
+| Send money (P2P) | Send Snaplii Cash to another Snaplii user's phone number; it sends within seconds and cannot be undone | Yes | Yes | `P2P` or `ALL` |
 
 The account country is fixed at login, so the catalog, currency and bill pay follow it.
 

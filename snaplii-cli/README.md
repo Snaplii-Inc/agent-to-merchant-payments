@@ -71,7 +71,7 @@ snaplii billpay pay --pay-code PC... --price 75.25
 
 # P2P transfer (API key scope P2P or ALL)
 snaplii transfer create --to-phone 4165550006 --amount 12.50
-snaplii transfer status --order-no ZZ... --wait --timeout 330
+snaplii transfer status --order-no ZZ... --wait
 snaplii transfer list
 
 # Referral code (once only; new users who have not bought a gift card yet)
@@ -81,7 +81,7 @@ snaplii referral add ABC123
 - **`--item-id` must be exactly `{cardBrandId}-{cardTemplateId}`**, copied verbatim from the `item_id` in the `denominations` of `snaplii browse brand`; never either ID alone or one built by hand. Use the same value for `quote` and `purchase`.
 - Bill pay flow: `payees → detail → save (returns payCode) → quote → pay → result`.
 - With the phone connection (`snaplii agent connect`), bill pay and transfers need no API key: the same commands are `snaplii agent billpay ...` and `snaplii agent transfer ...`, and they count toward the connection's daily limit.
-- A new transfer stays cancellable (`transfer cancel`) for about 5 minutes, then sends automatically; `transfer finish` sends it immediately. `transfer status --wait` polls for the outcome, but its `--timeout` defaults to 120s — pass a larger value (e.g. `--timeout 330`) to poll through the whole cancellable window.
+- A new transfer sends by itself within seconds and there is no undo window: check the number and the amount before `transfer create`. `transfer cancel` works only while it is still PENDING. `transfer status --wait` polls for the outcome.
 - For a phone top-up, read `snaplii help top-up`. After sending a default link, tell the customer it takes Apple Pay or Google Pay and offer a separate link for Alipay or USDC/USDT where available. [Payment methods and switching](https://github.com/Snaplii-Inc/agent-to-merchant-payments#top-up-payment-methods).
 - `snaplii help` lists the tasks and the commands of each on one screen, and so does `snaplii` with no command. `snaplii help TASK` gives one task's commands in order and its rules (`connect`, `top-up`, `api-key`, `find`, `buy`, `cards`, `balance`, `bill`, `send`, `referral`, `update`). `snaplii <command> --help` lists every flag.
 

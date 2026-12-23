@@ -37,13 +37,14 @@ def decorate_transfer(resp):
     """Attach agent-facing helper fields to a TransferResponse dict:
 
     - cross_currency_notice when the recipient's amount/currency differ from
-      what the sender pays (disclose to the user; cancellable until
-      auto_finish_at)
+      what the sender pays (disclose to the user)
     - fail_message translating fail_reason into meaningful text
     """
     if not isinstance(resp, dict):
         return resp
-    if (resp.get("received_amount") and resp.get("amount")
+    # The quote's figures say nothing about a transfer that did not go through.
+    if (resp.get("status") not in ("FAILED", "CANCELLED")
+            and resp.get("received_amount") and resp.get("amount")
             and (resp.get("received_currency") != resp.get("currency")
                  or resp.get("received_amount") != resp.get("amount"))):
         notice = (
@@ -52,8 +53,7 @@ def decorate_transfer(resp):
             f"{resp.get('currency') or ''} (rate {resp.get('conversion_rate') or '?'})."
         )
         if resp.get("status") in ("CREATING", "PENDING"):
-            notice += (" Disclose this to the user — they can still cancel until "
-                       "auto_finish_at.")
+            notice += " Disclose this to the user."
         resp["cross_currency_notice"] = notice
     reason = resp.get("fail_reason")
     if reason and "fail_message" not in resp:
@@ -67,8 +67,8 @@ def decorate_transfer(resp):
 def transfer_group():
     """P2P transfers with an API key — send Snaplii Cash to a phone number.
 
-    A new transfer stays cancellable until auto_finish_at (~5 minutes), then
-    the gateway sends it automatically. 'finish' sends it immediately.
+    A new transfer sends by itself within seconds and cannot be undone after
+    that. 'cancel' works only while it is still PENDING.
     The API key's scope must include P2P or ALL.
     With the phone connection, which needs no API key, the same commands are
     `snaplii agent transfer ...`.
@@ -88,13 +88,13 @@ def transfer_group():
                    "per request.")
 @click.pass_context
 def create_cmd(ctx, to_phone, amount, remark, idempotency_key):
-    """Create a transfer (cancellable ~5 min, then sends automatically).
+    """Create a transfer: it sends by itself within seconds (no undo window).
 
-    The result gives the amount, the masked recipient (`to_phone_masked`) and
-    the time until which it can be cancelled (`auto_finish_at`): tell the user
-    all three. A `cross_currency_notice` in the result means the recipient is
+    Check the number and the amount against the user's request first. The
+    result gives the amount and the masked recipient (`to_phone_masked`): tell
+    the user both. A `cross_currency_notice` in the result means the recipient is
     in another country and receives another amount and currency: show it to
-    the user, who keeps or cancels the transfer. A `status` of CREATING means
+    the user. A `status` of CREATING means
     the outcome is not known yet: run this again with the same
     --idempotency-key, never a new one.
     """
@@ -116,7 +116,7 @@ def create_cmd(ctx, to_phone, amount, remark, idempotency_key):
 @click.option("--order-no", required=True, help="Order number from 'transfer create'")
 @click.pass_context
 def cancel_cmd(ctx, order_no):
-    """Cancel a PENDING transfer (allowed until auto_finish_at)."""
+    """Cancel a transfer that is still PENDING (usually only for seconds)."""
     client: GatewayClient = ctx.obj["client"]
     resp = decorate_transfer(client.transfer_cancel(order_no))
     if isinstance(resp, dict) and resp.get("status") == "CANCELLING":
@@ -131,9 +131,9 @@ def cancel_cmd(ctx, order_no):
 @click.option("--order-no", required=True, help="Order number from 'transfer create'")
 @click.pass_context
 def finish_cmd(ctx, order_no):
-    """Send the transfer NOW (only when the user explicitly asks).
+    """Send a PENDING transfer. Normally not needed: it sends by itself.
 
-    This shortens the undo window and cannot be undone once settled.
+    It does not send a new transfer any sooner, and cannot be undone once settled.
     """
     client: GatewayClient = ctx.obj["client"]
     resp = decorate_transfer(client.transfer_finish(order_no))
@@ -155,9 +155,9 @@ def finish_cmd(ctx, order_no):
 def status_cmd(ctx, order_no, wait, timeout):
     """Get one transfer; --wait polls until it reaches a terminal state.
 
-    --timeout is shorter than the undo window: right after `transfer create`,
-    use about 330 to wait until the transfer has sent itself. An answer with
-    `wait_timed_out: true` is not an error; run the same command again.
+    The default --timeout is enough to use right after `transfer create`.
+    An answer with `wait_timed_out: true` is not an error; run the same
+    command again.
     FAILED carries the reason in `fail_message`.
     """
     client: GatewayClient = ctx.obj["client"]

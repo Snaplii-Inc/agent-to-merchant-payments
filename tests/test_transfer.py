@@ -152,6 +152,22 @@ def test_cross_currency_notice_added():
     assert "10.00 CAD" in row["cross_currency_notice"]
 
 
+@pytest.mark.parametrize("status", ["PENDING", "CREATING"])
+def test_the_notice_asks_to_disclose_and_promises_no_cancel(status):
+    row = decorate_transfer({"status": status, "amount": "10.00", "currency": "CAD",
+                             "received_amount": "7.31", "received_currency": "USD"})
+    assert row["cross_currency_notice"].endswith("Disclose this to the user.")
+    assert "cancel" not in row["cross_currency_notice"]
+    assert "auto_finish_at" not in row["cross_currency_notice"]
+
+
+@pytest.mark.parametrize("status", ["FAILED", "CANCELLED"])
+def test_a_transfer_that_did_not_go_through_has_no_notice(status):
+    row = decorate_transfer({"status": status, "amount": "10.00", "currency": "CAD",
+                             "received_amount": "7.31", "received_currency": "USD"})
+    assert "cross_currency_notice" not in row
+
+
 def test_same_currency_has_no_notice():
     row = decorate_transfer({"amount": "10.00", "currency": "CAD",
                      "received_amount": "10.00", "received_currency": "CAD"})

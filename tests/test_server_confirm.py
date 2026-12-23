@@ -146,13 +146,13 @@ def test_agent_text_carries_no_confirmation_directives():
 
 
 FACTS = {
-    "server instructions": ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"),
-    "cli skill": ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"),
-    "cli guide": ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"),
+    "server instructions": ("prepaid", "daily limit", "revocable", "cannot be undone", "within seconds"),
+    "cli skill": ("prepaid", "daily limit", "revocable", "cannot be undone", "within seconds"),
+    "cli guide": ("prepaid", "daily limit", "revocable", "cannot be undone", "within seconds"),
     "autopilot skill": ("prepaid", "daily limit"),
-    "README": ("prepaid", "daily limit", "revoc", "cannot be undone", "5 minutes"),
+    "README": ("prepaid", "daily limit", "revoc", "cannot be undone", "within seconds"),
     "claude desktop": ("prepaid", "daily limit", "cannot be undone"),
-    "plugin README": ("prepaid", "daily limit", "cannot be undone", "5-minute"),
+    "plugin README": ("prepaid", "daily limit", "cannot be undone", "within seconds"),
     "billpay_pay tool": ("cannot be undone",),
     "cli billpay pay help": ("cannot be undone",),
     "purchase tool": ("daily limit",),
