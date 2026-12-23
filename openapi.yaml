@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Snaplii Agent-to-Merchant Payments Gateway API
-  version: 0.31.0
+  version: 0.31.1
   description: |-
     Browse gift cards, make purchases, pay bills, and transfer funds.
     Exchange an API key for an access token to call protected operations.
@@ -48,7 +48,7 @@ info:
     rule: 'Send a fresh Idempotency-Key for each new transfer and reuse it only for the identical retry after 202 CREATING or an indeterminate timeout.'
   - id: transfer_disclosure
     applies_to: [createTransfer, finishTransfer]
-    rule: 'After creating a transfer, tell the user the amount, the masked recipient and the cancel deadline, and disclose any currency conversion; call finish only when the user asks to send now.'
+    rule: 'After creating a transfer, tell the user the amount and the masked recipient, and disclose any currency conversion. It sends within seconds with no undo window, so check the number and amount against the request before creating it.'
   - id: spending_limits
     applies_to: [purchaseOrder, createTransfer]
     rule: 'Spending comes only from prepaid Snaplii Cash and is capped by the API key''s scope and daily limit.'
@@ -610,9 +610,9 @@ paths:
       tags:
       - Transfers
       operationId: createTransfer
-      summary: Create a cancellable P2P transfer
-      description: New transfers remain cancellable until auto_finish_at (normally about five minutes),
-        then send automatically. Disclose the recipient amount/currency if conversion applies. Use a fresh
+      summary: Create a P2P transfer
+      description: New transfers send automatically within seconds; there is no undo window.
+        Disclose the recipient amount/currency if conversion applies. Use a fresh
         Idempotency-Key for each new intent; after 202 CREATING or an indeterminate timeout, retry only
         the identical request with the SAME key. Wait retry_after_seconds if supplied, or inspect the
         transfer list. A fresh key in this case can duplicate the transfer. QUOTE_EXPIRED needs a
@@ -708,7 +708,7 @@ paths:
       - Transfers
       operationId: cancelTransfer
       summary: Cancel a pending transfer
-      description: Allowed until auto_finish_at. No request body is sent. A CANCELLING status means
+      description: Works only while the transfer is still PENDING, usually for seconds. No request body is sent. A CANCELLING status means
         cancellation is not yet confirmed; poll GET /v2/transfers/{order_no} for the final state.
       parameters:
       - name: order_no
@@ -731,9 +731,8 @@ paths:
       tags:
       - Transfers
       operationId: finishTransfer
-      summary: Request immediate settlement of a pending transfer
-      description: 'Moves auto_finish_at to now, shortening the undo window. Call when the user explicitly
-        asks to send now. No request body is sent. The response can remain PENDING: settlement runs in
+      summary: Request settlement of a pending transfer on the next background run
+      description: 'Normally not needed, because a transfer sends by itself within seconds. No request body is sent. The response can remain PENDING: settlement runs in
         the background, normally within about 15 seconds. Poll GET /v2/transfers/{order_no} for the outcome.'
       parameters:
       - name: order_no
@@ -1290,8 +1289,8 @@ components:
           - string
           - 'null'
           format: date-time
-          description: Undo deadline; automatic settlement starts after this time, normally about five
-            minutes after creation.
+          description: Time from which the transfer is sent automatically, normally the moment it was
+            created. It gives no guaranteed time to cancel.
         finished_at:
           type:
           - string

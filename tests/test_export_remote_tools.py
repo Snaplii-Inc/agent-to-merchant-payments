@@ -145,13 +145,13 @@ def test_transfer_create_says_to_check_the_list_when_no_result_came_back():
     assert "including ones already FINISHED" in text
 
 
-def test_transfer_texts_do_not_poll_inside_the_cancel_window():
+def test_transfer_texts_check_at_a_bounded_pace_and_promise_no_cancel_window():
     texts = _remote_texts()
     for where in TRANSFER + ["instructions"]:
         assert "every few seconds" not in texts[where], where
         assert "poll the same way" not in texts[where], where
     for where in ("snaplii_transfer_create", "snaplii_transfer_status", "instructions"):
-        assert "not poll" in texts[where], where
+        assert "cancel window" not in texts[where] and "auto_finish_at" not in texts[where], where
     for where in ("snaplii_transfer_cancel", "snaplii_transfer_finish", "snaplii_transfer_status", "instructions"):
         assert "about every 10 seconds" in texts[where], where
         assert "two minutes" in texts[where], where
@@ -159,12 +159,12 @@ def test_transfer_texts_do_not_poll_inside_the_cancel_window():
     assert "every few seconds" in _local()["snaplii_transfer_status"].description
 
 
-def test_transfer_create_only_rules_out_polling_inside_the_cancel_window():
-    # After snaplii_transfer_finish, or a cancel that returned CANCELLING, checking before auto_finish_at is right.
+def test_transfer_create_promises_no_cancel_window():
     text = _remote_tools()["snaplii_transfer_create"]["description_remote"]
-    assert "before auto_finish_at" not in text
-    assert ("Do not poll a PENDING transfer inside its cancel window (see snaplii_transfer_status for when "
-            "to check).") in text
+    assert "auto_finish_at" not in text and "cancel deadline" not in text
+    assert "there is no undo window" in text
+    assert "check snaplii_transfer_status about every 10 seconds until FINISHED, CANCELLED or FAILED" in text
+    assert "two minutes" in text
 
 
 def test_how_payment_works_applies_its_transfer_facts_only_when_the_transfer_tools_are_listed():
@@ -174,7 +174,7 @@ def test_how_payment_works_applies_its_transfer_facts_only_when_the_transfer_too
     before, sep, after = payment.partition(qualifier)
     assert sep, payment
     assert "transfer" not in before.lower()
-    assert "24-hour" in after and "5 minutes" in after
+    assert "24-hour" in after and "within seconds" in after
     local = next(p for p in server._SERVER_INSTRUCTIONS.split("\n\n") if p.startswith("HOW PAYMENT WORKS:"))
     assert qualifier not in local
 
@@ -183,7 +183,7 @@ def test_p2p_paragraph_applies_only_when_the_transfer_tools_are_listed():
     paragraphs = _remote()["instructions"].split("\n\n")
     [p2p] = [p for p in paragraphs if p.startswith("P2P TRANSFERS")]
     assert p2p.startswith("P2P TRANSFERS (applies only when the snaplii_transfer_* tools are listed):")
-    for kept in ("ASK for it", "cancel deadline", "cross_currency_notice", "explicitly asks to send now",
+    for kept in ("ASK for it", "no undo window", "cross_currency_notice", "never promise the user",
                  "SAME idempotency_key"):
         assert kept in p2p, kept
     assert not any(p.startswith(("UPDATES:", "CONNECT:")) for p in paragraphs)
@@ -191,7 +191,7 @@ def test_p2p_paragraph_applies_only_when_the_transfer_tools_are_listed():
 
 def test_remote_text_keeps_the_facts_the_agent_judges_by():
     instructions = _remote()["instructions"].lower()
-    for needle in ("prepaid", "daily limit", "revocable", "cannot be undone", "5 minutes"):
+    for needle in ("prepaid", "daily limit", "revocable", "cannot be undone", "within seconds"):
         assert needle in instructions, needle
 
 

@@ -40,8 +40,8 @@ Always
   - Every result is JSON. Do what its next_step, retry_hint or next_action says.
   - To sign in, connect by phone: snaplii help connect. API-key sign-in is deprecated: use it
     only for cards bought outside the phone connection, or when the user asks for a key.
-  - A purchase charges at once. A bill payment cannot be undone. A transfer can be cancelled
-    for about 5 minutes, then it sends itself.
+  - A purchase charges at once. A bill payment cannot be undone. A transfer sends
+    within seconds and cannot be undone.
   - A phone connection's daily limit counts gift cards, bills and transfers. An API key is scoped
     and revocable; its daily limit covers gift cards only: bill payments are not subject to it.
   - If the outcome of a payment is unknown, find out before paying again.
@@ -242,17 +242,19 @@ With an API key: {SAME_WITHOUT_AGENT}, such as snaplii billpay pay.
         text=f"""\
 With the phone connection
   snaplii agent transfer create --to-phone NUMBER --amount AMOUNT [--remark TEXT]
-  snaplii agent transfer status --order-no ORDER_NO [--wait --timeout 330]
+  snaplii agent transfer status --order-no ORDER_NO [--wait]
   snaplii agent transfer cancel --order-no ORDER_NO      while it is PENDING
-  snaplii agent transfer finish --order-no ORDER_NO      sends it now
+  snaplii agent transfer finish --order-no ORDER_NO      normally not needed: it sends itself
   snaplii agent transfer list                            transfers, newest first
 With an API key: {SAME_WITHOUT_AGENT}; the key's scope must include P2P or ALL.
 
 - Ask the user for the number; never guess one.
-- After `create`, tell the user the amount, `to_phone_masked`, and that they can cancel until
-  `auto_finish_at`, about 5 minutes later. After that it sends itself.
-- `cross_currency_notice` in the result: show it, and let the user keep or cancel.
-- Run `finish` only when the user asked to send now.
+- `create` sends the money within seconds and there is no undo window: check the number and the
+  amount against the user's request before running it. Never promise that it can be cancelled.
+- After `create`, tell the user the amount and `to_phone_masked`, then run `status --wait`:
+  FINISHED means the money left the balance; `recipient_status` AWAITING_CLAIM means it is
+  reserved until the owner of that number joins Snaplii and claims it, so tell the user that.
+- `cross_currency_notice` in the result: show it to the user.
 - Status CREATING, or no answer: run the same `create` again with the --idempotency-key it
   gave. A new key can send the money twice.
 - With the phone connection a transfer counts toward the agent's daily limit.

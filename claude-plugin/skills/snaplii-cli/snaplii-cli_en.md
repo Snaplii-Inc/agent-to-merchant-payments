@@ -10,7 +10,7 @@ A customer who plans to spend at a merchant can buy that merchant’s gift card 
 
 ## How payment works
 
-This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no credit card is ever charged. With the phone connection, gift cards, bill payments and transfers all count toward the agent's daily limit. An API key is scoped and revocable. The **hard daily limit the user set in the app** for a key only covers gift cards; bill payments are not subject to it, and transfers with a key are capped by a rolling 24-hour per-key transfer limit. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A P2P transfer stays cancellable for about 5 minutes, then sends itself.
+This skill spends **only** from the user's **prepaid Snaplii Cash balance**; no credit card is ever charged. With the phone connection, gift cards, bill payments and transfers all count toward the agent's daily limit. An API key is scoped and revocable. The **hard daily limit the user set in the app** for a key only covers gift cards; bill payments are not subject to it, and transfers with a key are capped by a rolling 24-hour per-key transfer limit. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A P2P transfer sends itself within seconds and cannot be undone.
 
 **Using the card.** For a gift-card-only request, report the card purchased and where the customer can redeem it. Snaplii gives the card's redemption code; it does not place the order on the merchant's app or site. When the customer asks the agent to place a merchant order, the Snaplii Autopilot skill handles browser checkout with the required account access.
 
@@ -284,10 +284,10 @@ This skill carries no step-by-step procedure. The tools explain themselves: read
 ## Install
 
 - **The Snaplii app** ([iOS](https://apps.apple.com/app/snaplii/id1596924498) / [Android](https://play.google.com/store/apps/details?id=com.snaplii.app)): the user registers and loads Snaplii Cash. An API key is created there, under **More → Payment Methods → AI Payment Management → + New API Key**; keys are created, viewed and revoked only in the app. The phone connection needs no key.
-- **The CLI** is at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`). The installer keeps it off PATH on purpose, so call it by that path: a `snaplii` found on PATH (`which snaplii`, Windows `where.exe snaplii`) may be an older install. If the user installed with `--venv PATH`, use that environment instead. If the CLI is missing, install it from the release this skill belongs to, as [that release's README](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/v0.31.0/README.md#install-from-a-release) shows:
+- **The CLI** is at `~/.snaplii-env/bin/snaplii` (Windows: `%USERPROFILE%\.snaplii-env\Scripts\snaplii.exe`). The installer keeps it off PATH on purpose, so call it by that path: a `snaplii` found on PATH (`which snaplii`, Windows `where.exe snaplii`) may be an older install. If the user installed with `--venv PATH`, use that environment instead. If the CLI is missing, install it from the release this skill belongs to, as [that release's README](https://github.com/Snaplii-Inc/agent-to-merchant-payments/blob/v0.31.1/README.md#install-from-a-release) shows:
 
   ```bash
-  git clone --depth 1 --branch v0.31.0 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
+  git clone --depth 1 --branch v0.31.1 https://github.com/Snaplii-Inc/agent-to-merchant-payments.git snaplii-src
   python3 snaplii-src/scripts/install.py --source ./snaplii-src
   ```
 

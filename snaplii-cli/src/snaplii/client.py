@@ -719,8 +719,8 @@ class GatewayClient:
 
     def transfer_create(self, to_phone: str, amount: str, remark: str | None = None,
                         idempotency_key: str | None = None) -> dict:
-        """Create a P70 transfer. It stays cancellable until auto_finish_at
-        (~5 minutes), then the gateway sends it automatically.
+        """Create a P70 transfer. The gateway sends it by itself within
+        seconds; there is no undo window.
 
         Generates a fresh UUID Idempotency-Key when none is given. Pass the
         SAME key only when retrying the identical request (after a 202 CREATING
@@ -744,14 +744,15 @@ class GatewayClient:
         return resp
 
     def transfer_cancel(self, order_no: str) -> dict:
-        """Cancel a PENDING transfer (allowed until auto_finish_at).
+        """Cancel a transfer that is still PENDING (usually only for seconds).
 
         Returns status CANCELLED, or CANCELLING when the upstream has not
         confirmed yet — poll transfer_get for the final state."""
         return self._transfer_request("POST", f"/v2/transfers/{order_no}/cancel")
 
     def transfer_finish(self, order_no: str) -> dict:
-        """Send the transfer now (moves auto_finish_at to now). The response is
+        """Ask for the transfer to be sent on the next background run; normally not needed,
+        it sends by itself. The response is
         still PENDING and normally settles within ~15s; poll
         transfer_get for the outcome."""
         return self._transfer_request("POST", f"/v2/transfers/{order_no}/finish")
@@ -962,7 +963,7 @@ class GatewayClient:
 
     def create_agent_transfer(self, agent_token: str, to_phone: str, amount: str, remark: str | None,
                               idempotency_key: str) -> dict:
-        """Creates a transfer, which stays cancellable until auto_finish_at and then sends itself.
+        """Creates a transfer, which sends by itself within seconds.
         The same idempotency key with the identical request answers the same transfer."""
         body = {"to_phone": to_phone, "amount": amount, "idempotency_key": idempotency_key}
         if remark:
@@ -986,7 +987,7 @@ class GatewayClient:
                                    bearer=agent_token)
 
     def finish_agent_transfer(self, agent_token: str, order_no: str) -> dict:
-        """Sends a PENDING transfer now instead of at auto_finish_at."""
+        """Asks for a PENDING transfer to be sent on the next background run; normally not needed."""
         return self._agent_request("POST", f"/api/agent/v1/transfers/{_path_segment(order_no)}/finish",
                                    bearer=agent_token)
 

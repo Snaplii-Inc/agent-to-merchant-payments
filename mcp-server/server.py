@@ -39,7 +39,7 @@ from snaplii.cards import APIKEY_CARD_HTML, APIKEY_RES_URI, MCP_APP_MIME
 
 _SERVER_INSTRUCTIONS = """Snaplii lets you browse and buy gift cards accepted at over 500,000 locations and pay bills — saving the user money with vouchers + 5%–10% cashback on eligible gift card purchases, all from their prepaid Snaplii Cash balance.
 
-HOW PAYMENT WORKS: spending is only from the user's prepaid Snaplii Cash balance (no credit card charged); the API key is scoped and revocable. The hard daily limit the user set in the app only covers gift cards; bill payments are not subject to it. A gift-card purchase charges the balance as soon as it runs. A bill payment sent through snaplii_billpay_pay cannot be undone. Transfers have a separate rolling 24-hour per-key transfer limit; a transfer stays cancellable for about 5 minutes, then sends itself.
+HOW PAYMENT WORKS: spending is only from the user's prepaid Snaplii Cash balance (no credit card charged); the API key is scoped and revocable. The hard daily limit the user set in the app only covers gift cards; bill payments are not subject to it. A gift-card purchase charges the balance as soon as it runs. A bill payment sent through snaplii_billpay_pay cannot be undone. Transfers have a separate rolling 24-hour per-key transfer limit; a transfer sends itself within seconds and cannot be undone.
 
 WHEN THE USER MENTIONS SPENDING (dining, coffee, travel, shopping, transport, groceries, bills): the account's region (CA/US) is already known from the connection (cached at login, surfaced as `account_country` by browse/balance) — do NOT ask for it; browse relevant cards, show cashback %, and quote (snaplii_quote) the voucher/cashback breakdown.
 
@@ -49,7 +49,7 @@ ITEM ID: snaplii_quote and snaplii_purchase take item_id exactly as {cardBrandId
 
 FIRST-TIME / TOP-UP (avoid friction): a brand-new user often has a $0 balance — this is normal, not an error. Never dead-end them. Warmly explain they just need to add funds in the Snaplii app (Wallet → Add Cash / Top Up), that there's nothing else to set up, and offer to re-check the balance and continue once they have. If snaplii_balance itself errors, don't block — just say you couldn't read the balance and proceed to quote, which is the real affordability check.
 
-P2P TRANSFERS: send Snaplii Cash to another person's phone number (the API key's scope must include P2P or ALL). If the user didn't give the recipient's phone number, ASK for it — never guess. snaplii_transfer_create makes a transfer that stays cancellable until auto_finish_at (~5 minutes), then sends automatically — always tell the user the amount, the masked recipient, and the cancel deadline. If the result carries cross_currency_notice (the recipient is in another country and receives a different amount/currency), disclose it and let the user choose to keep or cancel the transfer. snaplii_transfer_cancel undoes it within the window. Call snaplii_transfer_finish ONLY when the user explicitly asks to send now, then poll snaplii_transfer_status every few seconds until FINISHED (report success) or FAILED (report the fail_message). Once auto_finish_at passes, poll the same way to confirm the outcome. Transfer errors already carry a meaningful message — surface it; when a create returns status CREATING, call create again with the SAME idempotency_key (never a fresh one — that can double the transfer).
+P2P TRANSFERS: send Snaplii Cash to another person's phone number (the API key's scope must include P2P or ALL). If the user didn't give the recipient's phone number, ASK for it — never guess. snaplii_transfer_create sends the money within seconds and there is no undo window, so make sure the phone number and amount are exactly what the user asked for before calling it; afterwards tell the user the amount and the masked recipient. If the result carries cross_currency_notice (the recipient is in another country and receives a different amount/currency), disclose it to the user. snaplii_transfer_cancel works only while a transfer is still PENDING, which normally lasts seconds: never promise the user that a transfer can be cancelled. snaplii_transfer_finish does not send a new transfer any sooner: transfers send by themselves. After a create that returned an order_no, poll snaplii_transfer_status every few seconds until FINISHED (sent; with recipient_status AWAITING_CLAIM the money is only reserved until the owner of that number registers and claims it), CANCELLED or FAILED (report the fail_message). Transfer errors already carry a meaningful message — surface it; when a create returns status CREATING, wait retry_after_seconds, then call create again with the SAME idempotency_key (never a fresh one — that can double the transfer).
 
 FULL-CHAIN ORDERING: if you can control a browser (Claude Chrome connector, computer use, etc.), after buying you may redeem the code on the merchant/delivery site and place the order. For any delivery/shipping order, EXPLICITLY confirm the delivery address with the user first (read it back; never assume a saved/default address). Pause for explicit confirmation before the final Place Order. If you have NO browser tool, don't dead-end: first OFFER to set up the Chrome connector (Settings → Connectors → enable Chrome → install "Claude for Chrome" from the Web Store → grant active-tab access), and if they decline, hand over the redemption code + how to redeem it in the app. Always leave a working path; never just error out. Or run the snaplii_autopilot prompt for the guided end-to-end flow.
 
@@ -61,7 +61,7 @@ RULES: never show internal IDs (brandId/templateId/cardNo); for delivery prefer 
 
 # Kept out of _SERVER_INSTRUCTIONS, which scripts/export_remote_tools.py turns into the remote
 # server's instructions: the remote server has no snaplii_agent_* tools.
-_PHONE_CONNECTION_INSTRUCTIONS = """PHONE CONNECTION: the snaplii_agent_* tools use a second connection that needs no API key: the user approves it on their phone. When the user is not connected at all, connect this way first. snaplii_agent_connect with your agent name and the user's mobile number texts them a sign-in link and returns a match_code; tell the user that code, because the text does not contain it. They open the link and type the code to approve, and a phone with no Snaplii account signs up the same way. Then call snaplii_agent_connect again without the phone to wait for them. Once connected: snaplii_agent_balance shows their Snaplii Cash and what is left of this agent's daily limit; snaplii_agent_catalog and snaplii_agent_buy buy a gift card under that limit; snaplii_agent_top_up asks the user to add funds on a pay link texted to them (Apple Pay or Google Pay by default, Alipay, or USDC/USDT if enabled by the gateway), so a short balance needs no trip to the app. For a general top-up request, use the default without asking for a payment method first; respect an explicit method and never silently fall back if it is unavailable. When a default pay link is returned, proactively tell the user in their conversation language that this link is for Apple Pay or Google Pay. Alipay, or USDC/USDT if enabled by the gateway, needs a different link. If asked how to pay, list all options, default first, with availability limits. Switch only at their request; request the new link only after cancellation of the unpaid top-up succeeds. Each result's next_step says what to do next. snaplii_agent_orders lists this agent's last orders, and snaplii_agent_card gives a PAID order's card code for the merchant's checkout. The snaplii_agent_billpay_* tools pay a bill and the snaplii_agent_transfer_* tools send Snaplii Cash to a phone number through this connection, with the arguments of the API-key tools of the same name without agent_: a bill payment cannot be undone, and a transfer stays cancellable for about 5 minutes, then sends itself. Both count toward this agent's daily limit, while available_today in snaplii_agent_balance is what is left for gift cards only. The user sets in the Snaplii app (AI connections) what this connection may pay; a refusal's message says what to change there. Cards bought outside this connection (in the app or with a key) are not in it: they need the API-key tools (snaplii_connect). API-key sign-in is deprecated: connect with snaplii_agent_connect first, and use snaplii_connect only for a card bought outside the phone connection, or when the user asks for a key. An API-key session that is already set up is no reason to use it for anything else. The two connections are separate: the snaplii_agent_* tools never use the API key, and the other tools never use the phone connection."""
+_PHONE_CONNECTION_INSTRUCTIONS = """PHONE CONNECTION: the snaplii_agent_* tools use a second connection that needs no API key: the user approves it on their phone. When the user is not connected at all, connect this way first. snaplii_agent_connect with your agent name and the user's mobile number texts them a sign-in link and returns a match_code; tell the user that code, because the text does not contain it. They open the link and type the code to approve, and a phone with no Snaplii account signs up the same way. Then call snaplii_agent_connect again without the phone to wait for them. Once connected: snaplii_agent_balance shows their Snaplii Cash and what is left of this agent's daily limit; snaplii_agent_catalog and snaplii_agent_buy buy a gift card under that limit; snaplii_agent_top_up asks the user to add funds on a pay link texted to them (Apple Pay or Google Pay by default, Alipay, or USDC/USDT if enabled by the gateway), so a short balance needs no trip to the app. For a general top-up request, use the default without asking for a payment method first; respect an explicit method and never silently fall back if it is unavailable. When a default pay link is returned, proactively tell the user in their conversation language that this link is for Apple Pay or Google Pay. Alipay, or USDC/USDT if enabled by the gateway, needs a different link. If asked how to pay, list all options, default first, with availability limits. Switch only at their request; request the new link only after cancellation of the unpaid top-up succeeds. Each result's next_step says what to do next. snaplii_agent_orders lists this agent's last orders, and snaplii_agent_card gives a PAID order's card code for the merchant's checkout. The snaplii_agent_billpay_* tools pay a bill and the snaplii_agent_transfer_* tools send Snaplii Cash to a phone number through this connection, with the arguments of the API-key tools of the same name without agent_: a bill payment cannot be undone, and a transfer sends itself within seconds and cannot be undone either. Both count toward this agent's daily limit, while available_today in snaplii_agent_balance is what is left for gift cards only. The user sets in the Snaplii app (AI connections) what this connection may pay; a refusal's message says what to change there. Cards bought outside this connection (in the app or with a key) are not in it: they need the API-key tools (snaplii_connect). API-key sign-in is deprecated: connect with snaplii_agent_connect first, and use snaplii_connect only for a card bought outside the phone connection, or when the user asks for a key. An API-key session that is already set up is no reason to use it for anything else. The two connections are separate: the snaplii_agent_* tools never use the API key, and the other tools never use the phone connection."""
 
 
 def _server_instructions() -> str:
@@ -627,7 +627,7 @@ TOOL_ANNOTATIONS: dict[str, types.ToolAnnotations] = {
     "snaplii_referral_add": _hints("Add a referral code"),
     "snaplii_transfer_create": _hints("Send Snaplii Cash to a phone number", destructive=True),
     "snaplii_transfer_cancel": _hints("Cancel a pending transfer", destructive=True, idempotent=True),
-    "snaplii_transfer_finish": _hints("Send a pending transfer now", destructive=True, idempotent=True),
+    "snaplii_transfer_finish": _hints("Send a pending transfer", destructive=True, idempotent=True),
     "snaplii_transfer_status": _hints("Get transfer status", read_only=True),
     "snaplii_transfer_list": _hints("List transfers", read_only=True),
     # The phone connection. Buying and continuing an order spend Snaplii Cash; a disconnect
@@ -656,7 +656,7 @@ TOOL_ANNOTATIONS: dict[str, types.ToolAnnotations] = {
     "snaplii_agent_billpay_result": _hints("Get a bill payment by phone connection", read_only=True),
     "snaplii_agent_transfer_create": _hints("Send money under the agent's limit", destructive=True),
     "snaplii_agent_transfer_cancel": _hints("Cancel a transfer by phone connection", destructive=True, idempotent=True),
-    "snaplii_agent_transfer_finish": _hints("Send a transfer now by phone connection", destructive=True, idempotent=True),
+    "snaplii_agent_transfer_finish": _hints("Send a transfer by phone connection", destructive=True, idempotent=True),
     "snaplii_agent_transfer_status": _hints("Get a transfer by phone connection", read_only=True),
     "snaplii_agent_transfer_list": _hints("List transfers by phone connection", read_only=True),
     "snaplii_agent_referral_add": _hints("Add a referral code by phone connection"),
@@ -914,7 +914,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_transfer_create",
-            description="Creates a P2P transfer of Snaplii Cash to a phone number. It sends automatically at auto_finish_at (~5 min) unless cancelled — always tell the user the amount, recipient, and the cancel deadline. If the user gave no phone number, ask for it. A fresh Idempotency-Key is generated per call; pass idempotency_key ONLY when retrying the identical request (after a CREATING result — never retry with a fresh key). If the result has cross_currency_notice, disclose it to the user; they can still cancel. Only call snaplii_transfer_finish when the user explicitly asks to send now.",
+            description="Creates a P2P transfer of Snaplii Cash to a phone number. It sends by itself within seconds and there is no undo window: make sure the phone number and amount are exactly what the user asked for before calling, and afterwards tell the user the amount and recipient. If the user gave no phone number, ask for it. A fresh Idempotency-Key is generated per call; pass idempotency_key ONLY when retrying the identical request (after a CREATING result — never retry with a fresh key). If the result has cross_currency_notice, disclose it to the user. The result is normally still PENDING: check snaplii_transfer_status before telling the user it was sent.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -928,7 +928,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_transfer_cancel",
-            description="Cancel a PENDING transfer (allowed until auto_finish_at). Returns CANCELLED, or CANCELLING when the upstream has not confirmed yet — then poll snaplii_transfer_status.",
+            description="Cancel a transfer that is still PENDING. Transfers send within seconds of being created, so this usually comes too late: never promise the user that it will work. Returns CANCELLED, or CANCELLING when the upstream has not confirmed yet — then poll snaplii_transfer_status.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -939,7 +939,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_transfer_finish",
-            description="Send a PENDING transfer NOW instead of waiting for auto_finish_at. Only call when the user explicitly asks to send immediately — it shortens the undo window and cannot be undone once settled. Settlement runs in the background (~15s): poll snaplii_transfer_status until FINISHED or FAILED.",
+            description="Send a PENDING transfer on the next background run. Normally not needed: transfers send by themselves within seconds of being created, and this does not send a new one any sooner. Cannot be undone. Settlement runs in the background (~15s): poll snaplii_transfer_status until FINISHED, CANCELLED or FAILED.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -950,7 +950,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_transfer_status",
-            description="Get one transfer's current state. Poll every few seconds while PENDING/FINISHING/CANCELLING; stop at FINISHED (success), CANCELLED, or FAILED (report fail_message to the user).",
+            description="Get one transfer's current state. Poll every few seconds while PENDING/FINISHING/CANCELLING; stop at FINISHED (sent; with recipient_status AWAITING_CLAIM the money is only reserved until the owner of that number registers and claims it), CANCELLED, or FAILED (report fail_message to the user).",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -1194,7 +1194,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_agent_transfer_create",
-            description="Phone connection: send Snaplii Cash from the user's balance to a phone number. The transfer stays cancellable until auto_finish_at (about 5 minutes), then sends itself, and it counts toward this agent's daily limit. Tell the user the amount, the masked recipient (to_phone_masked) and the time until which it can be cancelled. If the user gave no phone number, ask for it. The result carries the idempotency_key this call used. A status of CREATING, or an answer that did not arrive, means the outcome is not known: call this again with the identical arguments and that idempotency_key, never a new one (a new key can send the money twice), or find the transfer with snaplii_agent_transfer_list. A cross_currency_notice in the result means the recipient receives another amount and currency: show it to the user, who keeps or cancels the transfer. snaplii_agent_transfer_finish is only for a user who asks to send now.",
+            description="Phone connection: send Snaplii Cash from the user's balance to a phone number. The transfer sends itself within seconds, there is no undo window, and it counts toward this agent's daily limit: make sure the phone number and amount are exactly what the user asked for before calling. Afterwards tell the user the amount and the masked recipient (to_phone_masked), and check snaplii_agent_transfer_status before saying it was sent. If the user gave no phone number, ask for it. The result carries the idempotency_key this call used. A status of CREATING, or an answer that did not arrive, means the outcome is not known: call this again with the identical arguments and that idempotency_key, never a new one (a new key can send the money twice), or find the transfer with snaplii_agent_transfer_list. A cross_currency_notice in the result means the recipient receives another amount and currency: show it to the user.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -1208,7 +1208,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_agent_transfer_cancel",
-            description="Phone connection: cancel a PENDING transfer (allowed until auto_finish_at). Returns CANCELLED, or CANCELLING when Snaplii has not confirmed it yet: then check snaplii_agent_transfer_status.",
+            description="Phone connection: cancel a transfer that is still PENDING. Transfers send within seconds, so this usually comes too late: never promise the user that it will work. Returns CANCELLED, or CANCELLING when Snaplii has not confirmed it yet: then check snaplii_agent_transfer_status.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -1219,7 +1219,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_agent_transfer_finish",
-            description="Phone connection: send a PENDING transfer now instead of waiting for auto_finish_at. Only for a user who asks to send it immediately: it ends the time in which the transfer can be cancelled, and a settled transfer cannot be undone. Settlement runs in the background (about 15 seconds): check snaplii_agent_transfer_status until FINISHED or FAILED.",
+            description="Phone connection: send a PENDING transfer on the next background run. Normally not needed: transfers send by themselves within seconds, and this does not send a new one any sooner. A settled transfer cannot be undone. Settlement runs in the background (about 15 seconds): check snaplii_agent_transfer_status until FINISHED, CANCELLED or FAILED.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -1230,7 +1230,7 @@ async def list_tools() -> list[types.Tool]:
         ),
         types.Tool(
             name="snaplii_agent_transfer_status",
-            description="Phone connection: show one transfer as it is now. It asks once: check every few seconds while PENDING, FINISHING or CANCELLING, and stop at FINISHED (sent), CANCELLED or FAILED (tell the user its fail_message). Reads only.",
+            description="Phone connection: show one transfer as it is now. It asks once: check every few seconds while PENDING, FINISHING or CANCELLING, and stop at FINISHED (sent; with recipient_status AWAITING_CLAIM the money is only reserved until the owner of that number registers and claims it), CANCELLED or FAILED (tell the user its fail_message). Reads only.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -1793,8 +1793,8 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
             result = decorate_transfer(_get_client().transfer_finish(arguments["order_no"]))
             if isinstance(result, dict):
                 result["next_step"] = ("Settlement runs in the background (normally within "
-                                       "~15s). Poll snaplii_transfer_status until FINISHED "
-                                       "or FAILED.")
+                                       "~15s). Poll snaplii_transfer_status until FINISHED, "
+                                       "CANCELLED or FAILED.")
             return _text(result)
 
         elif name == "snaplii_transfer_status":
