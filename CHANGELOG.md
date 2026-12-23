@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ---
 
-## [0.31.1] — Unreleased
+## [0.31.1] — 2026-12-23
 
 ### Changed
 - **Transfers send within seconds, with no undo window.** The gateway no longer waits about 5 minutes before it sends a P2P transfer. The CLI help, `snaplii help send`, the MCP server instructions and tool descriptions, the skill, the READMEs and `openapi.yaml` now say so, tell the agent to check the phone number and amount before creating a transfer, and no longer promise that it can be cancelled. `transfer cancel` still works while a transfer is `PENDING`.
