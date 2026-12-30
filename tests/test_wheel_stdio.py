@@ -52,4 +52,4 @@ def test_built_wheel_serves_the_source_tools_over_stdio(tmp_path):
     assert [p.name for p in prompts] == [p.name for p in asyncio.run(server.list_prompts())]
     assert [str(r.uri) for r in resources] == [str(r.uri) for r in asyncio.run(server.list_resources())]
     billpay = next(t for t in tools if t.name == "snaplii_billpay_pay")
-    assert "bill payments are not subject to it" in billpay.description
+    assert "gift cards, bill payments and transfers share one daily limit" in billpay.description

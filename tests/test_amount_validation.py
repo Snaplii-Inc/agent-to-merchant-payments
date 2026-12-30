@@ -432,7 +432,7 @@ def test_mcap2107_has_a_readable_message():
 
 
 @pytest.mark.parametrize("code, phrase", [
-    ("MCA20107", "daily gift-card limit"),
+    ("MCA20107", "daily limit"),
     ("MCA20108", "not allowed to pay bills"),
 ])
 def test_key_limit_and_scope_refusals_say_what_to_do(code, phrase):
@@ -451,7 +451,7 @@ def test_purchase_over_the_key_limit_is_a_definite_refusal():
         GatewayClient._parse_response(resp, "/v2/purchase")
     d = exc.value.to_dict()
     assert d["error_code"] == "MCA20107"
-    assert "daily gift-card limit" in d["error"]
+    assert "daily limit" in d["error"]
     assert "outcome" not in d
 
 

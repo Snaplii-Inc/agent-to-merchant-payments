@@ -4,7 +4,7 @@
 
 Snaplii lets an AI agent use prepaid **Snaplii Cash** to help a customer shop, pay a bill or send money. For shopping, the agent helps the customer buy a gift card for the merchant they plan to visit. The customer can spend the card at checkout and earn cashback on the eligible gift card purchase. The agent works within the customer’s spending permissions and never needs their bank or card details.
 
-**Phone onboarding.** An eligible customer can register by SMS, add funds, buy a gift card and retrieve its redemption details through the same agent connection, without installing the Snaplii app or creating an API key. This flow is available in the Python command-line interface (CLI) and on local Model Context Protocol (MCP) hosts that expose the phone tools. The hosted remote MCP uses an app-issued API key.
+**Phone onboarding.** An eligible customer can register by SMS, add funds, buy a gift card and retrieve its redemption details through the same agent connection, without installing the Snaplii app or creating an API key. This flow is available in the Python command-line interface (CLI) and on local Model Context Protocol (MCP) hosts that expose the phone tools. The hosted remote MCP has its own sign-in page, which takes a mobile number or an API key.
 
 **Release v0.31.1.** Phone onboarding, phone card retrieval, bill payments, transfers and supported top-up methods are included in the published [CLI](https://pypi.org/project/snaplii-cli/0.31.1/) and [local MCP](https://pypi.org/project/snaplii-mcp/0.31.1/) packages. The release commands below install that tag. Hosted MCP and gateway features follow their own deployments.
 
@@ -213,8 +213,8 @@ The Python installer builds the CLI and the MCP server into `~/.snaplii-env` and
 | | Phone connection | API-key connection |
 |---|---|---|
 | What the user approves | The SMS page links one named agent to the wallet. The CLI stores a dedicated, revocable connection token. | The customer issues a key with the scope required by the task. The client exchanges the key for a session token. |
-| What limits spending | Snaplii sets a daily limit for the connection. Gift cards, bill payments and transfers count toward it. `snaplii agent balance` shows the limit and what is left of it for gift cards. | The customer sets the key’s daily gift-card limit when creating the key. Bill payments are not subject to it and draw from Snaplii Cash. Transfers have a separate rolling 24-hour limit. |
-| How to end access | Run `snaplii agent disconnect` to revoke that connection. | Revoke the key in the app. Create a new key to change its gift-card limit. |
+| What limits spending | Snaplii sets a daily limit for the connection. Gift cards, bill payments and transfers count toward it. `snaplii agent balance` shows the limit and what is left of it for gift cards. | The customer sets the key’s daily limit in the app. Gift cards, bill payments and transfers share one daily limit; each type also has its own daily cap and can be turned off. The limit resets at midnight in Toronto. |
+| How to end access | Run `snaplii agent disconnect` to revoke that connection. | Revoke the key in the app. To change its limits, edit the connection in the app; no new key is needed. |
 
 API-key permissions are `PAY_READ` for read access, `PAY_WRITE` for payments including gift-card purchases and Canadian bill pay, `P2P` for transfers, and `ALL` for combined access.
 
@@ -370,7 +370,7 @@ snaplii transfer status --order-no ZZ... --wait                # Poll until FINI
 snaplii transfer list                                          # List transfers, newest first
 ```
 
-> A new transfer **sends by itself within seconds, and there is no undo window**. Check the number and the amount against the user’s request before `create`; afterwards tell the user the amount and the masked recipient. Then read the final status: `FINISHED` with `recipient_status` `AWAITING_CLAIM` means the money is reserved until the owner of that number registers with Snaplii and claims it. Cross-currency transfers to a registered recipient return the exact `received_amount` / `received_currency` / `conversion_rate` and a `cross_currency_notice` in the result of `create`; show it to the user. `--wait` polls every 3 seconds and its `--timeout` defaults to 120 seconds; re-run on `wait_timed_out`. With an API key, transfers are capped by a rolling 24-hour per-key limit set in the app; with the phone connection they count toward the connection’s daily limit.
+> A new transfer **sends by itself within seconds, and there is no undo window**. Check the number and the amount against the user’s request before `create`; afterwards tell the user the amount and the masked recipient. Then read the final status: `FINISHED` with `recipient_status` `AWAITING_CLAIM` means the money is reserved until the owner of that number registers with Snaplii and claims it. Cross-currency transfers to a registered recipient return the exact `received_amount` / `received_currency` / `conversion_rate` and a `cross_currency_notice` in the result of `create`; show it to the user. `--wait` polls every 3 seconds and its `--timeout` defaults to 120 seconds; re-run on `wait_timed_out`. With either connection, transfers count toward its daily limit, together with gift cards and bill payments.
 
 ---
 
@@ -431,7 +431,7 @@ Clients that add MCP servers by URL can use Snaplii without a local installation
 https://aipayment.snaplii.com/mcp
 ```
 
-Connecting opens Snaplii's sign-in page in the browser, where the user pastes an API key from the Snaplii app (see [Get Your API Key](#1-get-your-api-key-via-snaplii-app)). The key goes to Snaplii only: the client never receives it, just its own access to this connection.
+Connecting opens Snaplii's sign-in page in the browser, where the user signs in with a Canadian or US mobile number, approving a link that Snaplii texts them, or pastes an API key from the Snaplii app (see [Get Your API Key](#1-get-your-api-key-via-snaplii-app)). A pasted key goes to Snaplii only: the client never receives it, just its own access to this connection.
 
 | Client | How to add it |
 |---|---|
@@ -442,11 +442,11 @@ Connecting opens Snaplii's sign-in page in the browser, where the user pastes an
 
 Other clients that connect to remote MCP servers with OAuth sign-in may work too; if sign-in fails, use the [local MCP server](#mcp-server-claude-openclaw-cursor-instinct).
 
-**What a connection can do.** It depends on the client and on the key the user pastes: Snaplii's sign-in page lists what that client will be able to do before the user connects, and the key's scope and limits can narrow it further.
+**What a connection can do.** It depends on the client and on the connection's key, the one the user pastes or the one Snaplii creates for a phone sign-in: Snaplii's sign-in page lists what that client will be able to do before the user connects, and the key's scope and limits can narrow it further.
 
 A key that only allows transfers cannot connect. The remote server has the payment tools only; the local setup tools (`snaplii_init`, `snaplii_connect`, `snaplii_config_show`), `snaplii_dashboard` and `snaplii_autopilot` are not part of it.
 
-**Limits.** A connection spends within its key's limits: gift cards count toward the key's daily limit and transfers toward its rolling 24-hour limit; bill payments are not capped by the key's limit. Every payment draws from Snaplii Cash.
+**Limits.** A connection spends within its key's limits. Gift cards, bill payments and transfers share one daily limit, which resets at midnight in Toronto. Every payment draws from Snaplii Cash.
 
 **Disconnecting.** Remove the server in the client to stop using it there. Deleting the API key in the app cuts off every connection made with it, in every client: a client may still look connected and list its tools, but its next tool call that reaches Snaplii is refused and the connection ends.
 

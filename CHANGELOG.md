@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ---
 
+## [Unreleased]
+
+### Changed
+- **One daily limit for gift cards, bill payments and transfers.** The READMEs, the skills, the CLI help, `snaplii help`, the connect card and messages, and the MCP server instructions and tool descriptions said that an API key's daily limit covers gift cards only and that transfers have a rolling 24-hour limit of their own. Snaplii counts all three toward one daily limit, which resets at midnight in Toronto; each type also has its own daily cap and can be turned off in the app. They now say so.
+- They no longer say that a key's limit is fixed when it is created: the user changes it in the app.
+- The README says that the hosted remote MCP's sign-in page takes a mobile number as well as an API key.
+
+---
+
 ## [0.31.1] — 2026-12-23
 
 ### Changed

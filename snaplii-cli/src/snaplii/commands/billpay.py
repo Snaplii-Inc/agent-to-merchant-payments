@@ -178,8 +178,8 @@ def quote_cmd(ctx, pay_code, price, voucher_id):
 def pay_cmd(ctx, pay_code, price, voucher_id):
     """Pay the bill from Snaplii Cash balance.
 
-    The charge happens as soon as the command runs. The per-key daily limit
-    set in the app only covers gift cards; bill payments are not subject to it.
+    The charge happens as soon as the command runs. Gift cards, bill payments
+    and transfers share one daily limit, which the user sets for the key in the app.
     Once sent, a bill payment cannot be undone. If this fails or times out
     ambiguously, don't pay again: if a paymentNo came back, check it with
     `snaplii billpay result --payment-no <paymentNo>`; if none did, check the

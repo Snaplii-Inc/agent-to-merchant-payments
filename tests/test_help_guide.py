@@ -259,11 +259,11 @@ def test_the_guide_gives_facts_and_no_confirmation_directives():
     everything = (OVERVIEW + "\n" + "\n".join(guide.render_task(task) for task in guide.TASKS)).lower()
     for phrase in wording.DIRECTIVES:
         assert phrase.lower() not in everything, phrase
-    for phrase in wording.BILL_CAPPED:
+    for phrase in wording.OLD_LIMIT:
         assert phrase not in everything, phrase
     # The first screen carries the facts an agent judges by.
     for fact in ("prepaid", "daily limit", "revocable", "cannot be undone", "within seconds",
-                 wording.BILL_NOT_CAPPED, "next_step, retry_hint or next_action"):
+                 wording.SHARED_LIMIT, "next_step, retry_hint or next_action"):
         assert fact in flat(OVERVIEW.lower()) or fact in flat(OVERVIEW), fact
     assert "/Users/" not in everything and "c:\\" not in everything
 
