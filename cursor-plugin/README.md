@@ -1,6 +1,6 @@
 # Snaplii A2M Payment for Cursor
 
-Agent-to-Merchant (A2M) payments by Snaplii Inc. A payment layer for AI agents: pay in the real world without handing the agent a credit card. The agent buys gift cards accepted at over 500,000 locations with vouchers and 5%–10% cashback on eligible gift card purchases, checks the Snaplii Cash balance, pays bills and sends P2P transfers. It spends only the prepaid Snaplii Cash the user set aside and never sees the user's card or bank credentials. Gift-card purchases stay within a per-key daily limit the user chose; bill payments are not subject to it, and transfers have a separate rolling 24-hour per-key limit.
+Agent-to-Merchant (A2M) payments by Snaplii Inc. A payment layer for AI agents: pay in the real world without handing the agent a credit card. The agent buys gift cards accepted at over 500,000 locations with vouchers and 5%–10% cashback on eligible gift card purchases, checks the Snaplii Cash balance, pays bills and sends P2P transfers. It spends only the prepaid Snaplii Cash the user set aside and never sees the user's card or bank credentials. Gift cards, bill payments and transfers share one daily limit, which the user chose for the key.
 
 ## What's included
 
@@ -29,7 +29,7 @@ The account country is fixed at login, so the catalog, currency and bill pay fol
 3. Install this plugin from the Cursor Marketplace. The MCP server starts with `uvx snaplii-mcp@0.31.1`, so [uv](https://docs.astral.sh/uv/getting-started/installation/) must be on your PATH.
 4. Connect in one of two ways. Either set the **Snaplii API key** in the plugin's variables (the Configure Plugin Variables form after install, or **Configure** on the plugin later); the agent then connects with it directly. Or leave it empty and ask the agent to connect Snaplii: it calls `snaplii_connect`, which returns a secure card that Cursor renders inside the chat (Cursor supports MCP Apps); you enter the key in that card, never in the chat. If no card appears, follow the `next_action` that `snaplii_config_show` reports: run `snaplii init` in your own terminal ([install the CLI](https://github.com/Snaplii-Inc/agent-to-merchant-payments#quick-start)), or paste the key for `snaplii_init`, which passes it through the model once.
 
-The MCP server uses the API key once to obtain a session token and does not store it; a key set as a plugin variable is kept by Cursor. Revoke the key in the app at any time. A key's spending limit is fixed when it is created; for a different limit, create a new key.
+The MCP server uses the API key once to obtain a session token and does not store it; a key set as a plugin variable is kept by Cursor. Revoke the key in the app at any time. The key's daily limit can be changed there too; no new key is needed.
 
 ## Example prompts
 

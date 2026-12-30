@@ -167,14 +167,12 @@ def test_agent_text_states_the_facts_the_agent_judges_by():
             assert needle in text, (name, needle)
 
 
-# Q49: the key's daily limit covers gift cards only; bill payments are not subject to it.
-BILL_NOT_CAPPED = "bill payments are not subject to it"
-# Wording that put every payment, bills included, under the key's daily limit.
-BILL_CAPPED = ("scoped, revocable, and capped by", "spending-capped", "capped by your daily limit",
-               "capped by the daily limit", "command runs, within the per-key daily limit",
-               "chat. spending stays within the daily limit", "daily spend is capped", "the daily limit is the boundary.",
-               "is capped by the per-key limit", "balance, capped by a hard per-key daily limit",
-               "within the spending limit they set", "within a per-key spending limit")
+# The core reserves gift cards, bill payments and transfers against one daily limit of the key.
+SHARED_LIMIT = "gift cards, bill payments and transfers share one daily limit"
+# Wording of the old rule: a limit for gift cards alone, another for transfers, both fixed at creation.
+OLD_LIMIT = ("not subject to it", "covers gift cards", "only covers gift", "gift cards only: bill",
+             "not capped by the key", "24-hour limit", "24-hour per-key", "rolling 24", "daily gift-card",
+             "limit is fixed", "gift-card limit")
 
 
 class _ConnectClient:
@@ -223,14 +221,12 @@ def _plain(text):
     return " ".join(text.replace("**", "").replace("<b>", "").replace("</b>", "").lower().split())
 
 
-def test_no_local_text_puts_bill_payments_under_the_key_daily_limit(monkeypatch):
+def test_every_local_text_says_the_payments_share_one_daily_limit(monkeypatch):
     for name, text in _limit_surfaces(monkeypatch).items():
         plain = _plain(text)
-        assert BILL_NOT_CAPPED in plain, name
-        for phrase in BILL_CAPPED:
+        assert SHARED_LIMIT in plain, name
+        for phrase in OLD_LIMIT:
             assert phrase not in plain, (name, phrase)
-    # Transfers have a limit of their own.
-    assert "separate rolling 24-hour per-key transfer limit" in server._SERVER_INSTRUCTIONS
 
 
 def test_autopilot_keeps_its_final_order_gate():

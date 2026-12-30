@@ -26,7 +26,7 @@ NOT_REMOTE |= {"snaplii_agent_connect", "snaplii_agent_connection", "snaplii_age
 # Its bill pay and transfer tools: the remote server has the same calls as BILL_PAY and TRANSFER.
 NOT_REMOTE |= {name.replace("snaplii_", "snaplii_agent_", 1) for name in BILL_PAY + TRANSFER + REFERRAL}
 
-BILL_NOT_CAPPED = "bill payments are not subject to it"
+SHARED_LIMIT = "gift cards, bill payments and transfers share one daily limit"
 
 
 def _local():
@@ -94,20 +94,17 @@ def test_remote_text_drops_local_only_content():
     assert "P2P or ALL" in server._SERVER_INSTRUCTIONS and "snaplii_connect" in server._SERVER_INSTRUCTIONS
 
 
-def test_bill_pay_is_not_capped_by_the_key_daily_limit():
+def test_bill_pay_counts_toward_the_shared_daily_limit():
     local = _local()["snaplii_billpay_pay"].description
-    assert BILL_NOT_CAPPED in local
-    assert "within the user's per-key daily limit" not in local
+    assert SHARED_LIMIT in local
     assert "cannot be undone" in local
     assert _remote_tools()["snaplii_billpay_pay"]["description_remote"] == local
     payment = next(p for p in _remote()["instructions"].split("\n\n") if p.startswith("HOW PAYMENT WORKS:"))
     # Not every grant has the bill-pay tools, so the instructions state the bill-pay facts only when they are listed.
     before, sep, after = payment.partition("Only when the snaplii_billpay_* tools are listed: ")
     assert sep, payment
-    assert "daily limit the user set in the app covers gift-card purchases" in before
-    assert "bill" not in before.lower()
-    assert "does not cover bill payments" in after and "cannot be undone" in after
-    # Gift cards stay capped.
+    assert SHARED_LIMIT in before.lower()
+    assert "snaplii_billpay" not in before and "cannot be undone" in after
     assert "daily limit" in _remote_tools()["snaplii_purchase"]["description_remote"]
 
 
@@ -173,8 +170,8 @@ def test_how_payment_works_applies_its_transfer_facts_only_when_the_transfer_too
     payment = next(p for p in _remote()["instructions"].split("\n\n") if p.startswith("HOW PAYMENT WORKS:"))
     before, sep, after = payment.partition(qualifier)
     assert sep, payment
-    assert "transfer" not in before.lower()
-    assert "24-hour" in after and "within seconds" in after
+    assert "a transfer sends itself" not in before.lower()
+    assert "within seconds" in after
     local = next(p for p in server._SERVER_INSTRUCTIONS.split("\n\n") if p.startswith("HOW PAYMENT WORKS:"))
     assert qualifier not in local
 

@@ -102,7 +102,7 @@ snaplii referral add ABC123
 
 ## Safety model
 
-Spending draws only from the prepaid Snaplii Cash balance. The per-key daily limit set in the app only covers gift cards; bill payments are not subject to it, and transfers have a separate rolling 24-hour per-key limit. Keys are scoped and can be revoked at any time from the app.
+Spending draws only from the prepaid Snaplii Cash balance. Gift cards, bill payments and transfers share one daily limit, which the user sets for the key in the app; each type also has its own daily cap there and can be turned off. The limit resets at midnight in Toronto. Keys are scoped and can be revoked at any time from the app.
 
 ## More
 

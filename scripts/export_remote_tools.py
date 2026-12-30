@@ -113,21 +113,17 @@ INSTRUCTION_EDITS = [
      "region (Canada or the US) with the cashback Snaplii gives on each brand, and buy gift cards paid from Snaplii "
      "Cash. Bill payments and transfers are available only when their tools are listed."),
     # Every grant reads this paragraph; not every grant has the bill-pay tools.
-    ("The hard daily limit the user set in the app only covers gift cards; bill payments are not subject to it. A "
-     "gift-card purchase charges the balance as soon as it runs. A bill payment sent through snaplii_billpay_pay "
-     "cannot be undone.",
-     "The hard daily limit the user set in the app covers gift-card purchases. A gift-card purchase charges the "
-     "balance as soon as it runs. Only when the snaplii_billpay_* tools are listed: the hard daily limit the user "
-     "set in the app does not cover bill payments, and a bill payment sent through snaplii_billpay_pay cannot be "
+    ("A bill payment sent through snaplii_billpay_pay cannot be undone.",
+     "Only when the snaplii_billpay_* tools are listed: a bill payment sent through snaplii_billpay_pay cannot be "
      "undone."),
     # The region rule of the dropped WHEN THE USER MENTIONS SPENDING paragraph.
     ("don't echo the raw API key back in chat.",
      "don't echo the raw API key back in chat; the account's region (CA/US) is known from the connection and "
      "returned as account_country by browse and balance; do not ask the user for it."),
     # Every grant reads this paragraph; only ALL grants have the transfer tools.
-    ("Transfers have a separate rolling 24-hour per-key transfer limit;",
-     "Only when the snaplii_transfer_* tools are listed (the key allows transfers): transfers have a separate "
-     "rolling 24-hour per-key transfer limit;"),
+    ("A transfer sends itself within seconds and cannot be undone.",
+     "Only when the snaplii_transfer_* tools are listed (the key allows transfers): a transfer sends itself "
+     "within seconds and cannot be undone."),
     ("P2P TRANSFERS: send Snaplii Cash to another person's phone number (the API key's scope must include P2P "
      "or ALL).",
      "P2P TRANSFERS (applies only when the snaplii_transfer_* tools are listed): send Snaplii Cash to another "

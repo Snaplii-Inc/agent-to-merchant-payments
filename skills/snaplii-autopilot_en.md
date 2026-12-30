@@ -29,7 +29,7 @@ If there is no browser tool, do not pretend to place the order, and do not leave
 
 ## Safety — read before acting
 
-- Snaplii spending is from the user's **prepaid Snaplii Cash balance**. The hard per-key daily limit set in the app only covers gift cards; bill payments are not subject to it. No credit card is charged. The gift-card purchase charges the balance as soon as it runs.
+- Snaplii spending is from the user's **prepaid Snaplii Cash balance**. Gift cards, bill payments and transfers share one daily limit, which the user sets for the key in the app. No credit card is charged. The gift-card purchase charges the balance as soon as it runs.
 - The card is bought only after the user's explicit "yes" to the quote breakdown (step 2).
 - The final order/pay button on the merchant site is clicked only after the user's explicit "yes" to the full order summary (step 3).
 - In this flow, redemption codes and PINs go into the merchant site, not into the chat. Show one in chat only when the user will redeem it themselves and has asked for it or agreed to see it.

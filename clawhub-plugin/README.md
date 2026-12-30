@@ -6,7 +6,7 @@
 
 ## Safe by design
 
-Spending is **only** from the user's **prepaid Snaplii Cash balance** — no credit card is charged, and the API key is scoped and revocable. The hard daily limit set in the app only covers gift cards; bill payments are not subject to it, and transfers have a separate rolling 24-hour per-key limit. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A transfer sends itself within seconds and cannot be undone.
+Spending is **only** from the user's **prepaid Snaplii Cash balance** — no credit card is charged, and the API key is scoped and revocable. Gift cards, bill payments and transfers share one daily limit, which the user sets for the key in the app; each type also has its own daily cap there and can be turned off. The limit resets at midnight in Toronto. A gift-card purchase charges the balance as soon as it runs. A bill payment, once sent, cannot be undone. A transfer sends itself within seconds and cannot be undone.
 
 ## Two ways to use it
 
@@ -80,7 +80,7 @@ Pay utility bills, telecoms, etc. from Snaplii Cash — same payment rail as gif
 
 ### P2P Transfers
 
-Send Snaplii Cash to another Snaplii user's phone number. Requires an API key whose scope includes `P2P` or `ALL`. A transfer **sends itself within seconds, and there is no undo window**. Transfers are capped by a rolling 24-hour per-key limit.
+Send Snaplii Cash to another Snaplii user's phone number. Requires an API key whose scope includes `P2P` or `ALL`. A transfer **sends itself within seconds, and there is no undo window**. Transfers count toward the key's daily limit.
 
 | Tool | Parameters | Description |
 |------|-----------|-------------|
